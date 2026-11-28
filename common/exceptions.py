@@ -1,7 +1,6 @@
 import logging
 
 from django.http import JsonResponse
-from django.utils.translation import gettext as _
 from rest_framework import status
 from rest_framework.views import exception_handler as drf_exception_handler
 

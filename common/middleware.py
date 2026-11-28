@@ -1,5 +1,7 @@
 import uuid
 
+from .log_context import request_id_context
+
 
 class RequestIDMiddleware:
     """Attach a stable request identifier to logs and response headers."""
@@ -10,6 +12,10 @@ class RequestIDMiddleware:
     def __call__(self, request):
         request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         request.request_id = request_id
-        response = self.get_response(request)
-        response["X-Request-ID"] = request_id
-        return response
+        token = request_id_context.set(request_id)
+        try:
+            response = self.get_response(request)
+            response["X-Request-ID"] = request_id
+            return response
+        finally:
+            request_id_context.reset(token)

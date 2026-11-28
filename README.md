@@ -37,6 +37,42 @@ These documents specify a proposed modular-monolith backend. They do not indicat
 - [Security and permissions](docs/security-and-permissions.md)
 - [Implementation roadmap](docs/backend-implementation-roadmap.md)
 
+## Backend foundation
+
+The Django backend is a modular monolith foundation. Domain resources, country data, imports, and analytical business logic are intentionally not implemented yet.
+
+### Run with Docker Compose
+
+Requirements: Docker Engine with the Compose plugin.
+
+```sh
+cp .env.example .env
+docker compose up --build
+```
+
+Compose starts PostgreSQL/PostGIS and Redis, applies migrations, then starts the Django/Gunicorn API and Celery worker. The development-only values in `.env.example` are placeholders; replace them for any shared or deployed environment. `.env` is ignored by git and Docker builds.
+
+The API is available at `http://localhost:8000/`. Swagger UI is at `/api/docs/`, ReDoc at `/api/redoc/`, OpenAPI JSON at `/api/schema/`, versioned API root at `/api/v1/`, and liveness/readiness checks at `/health/live/` and `/health/ready/`.
+
+Run the test suite in Compose:
+
+```sh
+docker compose --profile test run --rm test
+```
+
+The test database uses the PostGIS-enabled `template_postgis` database created by the PostgreSQL init script. For a non-container local Python environment, install `requirements/dev.txt`, ensure PostGIS and Redis are running, copy `.env.example` to `.env`, set `DJANGO_SETTINGS_MODULE=config.settings.development`, then run `python manage.py migrate` and `pytest`.
+
+### Settings modules and dependency sets
+
+- `config.settings.development`: local debugging and public API documentation.
+- `config.settings.testing`: test database template, eager Celery execution, and test-only values.
+- `config.settings.production`: secure cookies/headers, explicit hosts and CORS origins, and required secret key.
+- `requirements/base.txt`: pinned runtime dependencies.
+- `requirements/dev.txt`: runtime plus pinned test dependencies.
+- `requirements/analytics.txt`: optional pinned GeoPandas, Shapely, NetworkX and OR-Tools dependencies for future engines.
+
+The backend uses Django 5.2 LTS and Python 3.12. Django 5.2 supports Python 3.10–3.14; 3.12 is selected as the baseline while GeoDjango native-library compatibility is validated. See the [official Django 5.2 release notes](https://docs.djangoproject.com/en/5.2/releases/5.2/).
+
 ## Product inspiration
 
 - WHO Health Emergency Dashboard: operational map filters, map legends and context around freshness and uncertainty.

@@ -1,0 +1,11 @@
+.git
+.env
+.venv
+node_modules
+dist
+staticfiles
+.pytest_cache
+__pycache__
+*.py[cod]
+.coverage*
+htmlcov
