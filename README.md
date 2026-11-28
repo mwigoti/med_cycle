@@ -26,6 +26,17 @@ The maps use MapLibre GL JS with the public CARTO Positron style and simulated f
 
 The data module is intentionally isolated from the screens so typed service calls can replace local mock records when an API is available. No backend, live integration, transfer execution or autonomous decision-making is configured.
 
+## Backend planning documents
+
+These documents specify a proposed modular-monolith backend. They do not indicate that a backend or live data integration has been implemented.
+
+- [Architecture](docs/backend-architecture.md)
+- [Database schema](docs/database-schema.md)
+- [API contract](docs/api-contract.md)
+- [Data dictionary](docs/data-dictionary.md)
+- [Security and permissions](docs/security-and-permissions.md)
+- [Implementation roadmap](docs/backend-implementation-roadmap.md)
+
 ## Product inspiration
 
 - WHO Health Emergency Dashboard: operational map filters, map legends and context around freshness and uncertainty.

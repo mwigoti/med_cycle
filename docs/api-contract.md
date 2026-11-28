@@ -1,0 +1,228 @@
+# MedCycle API contract
+
+**Status:** proposed, not implemented. The examples below are schema examples only; UUIDs use reserved documentation placeholders and values are not real inventory, surveillance or facility records.
+
+## 1. Conventions
+
+- Base path: `/api/v1/`; JSON request/response except explicitly GeoJSON endpoints and file downloads.
+- Resource IDs: UUID strings. Country code is `KE` or `NG`; it is a filter/business code, never a row ID or authorization credential.
+- Field casing: `camelCase` in HTTP JSON, `snake_case` in Django models. `drf-spectacular` schema is authoritative.
+- Timestamps: RFC 3339 UTC (for example `2026-01-02T10:15:30Z`). Periods are ISO dates or RFC 3339 intervals with inclusive/exclusive semantics documented per endpoint.
+- Quantities: decimal strings plus an explicit unit. Currency values: decimal strings plus ISO currency code. Never send money or measured amounts as binary floats.
+- Lists: `page`, `pageSize` (default 50, maximum 200), `ordering`; response includes `count`, `next`, `previous`, and `results`. Large map queries require a bounding box or area and have a feature cap.
+- Filters are intersected with the authenticated user's country and area grants. A request parameter cannot widen a grant.
+- Provenance and freshness are included per record or in a documented aggregation metadata envelope. Missing values are `null`, never a fabricated zero.
+- All write operations use validation, authorization, audit, and idempotency where duplicate submission could create a second job or action.
+
+## 2. Authentication and session endpoints
+
+JWT is required for workspace APIs. Public marketing content may remain static and does not need an API. Suggested routes (exact JWT package/configuration is an implementation choice):
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /api/v1/auth/token/` | Exchange credentials for short-lived access and rotating refresh token |
+| `POST /api/v1/auth/refresh/` | Rotate refresh token and issue access token |
+| `POST /api/v1/auth/logout/` | Revoke/blacklist refresh token |
+| `GET /api/v1/auth/me/` | Current user, memberships, roles and effective scopes |
+
+Tokens must not be embedded in URLs. Browser implementation should prefer a secure, HttpOnly, SameSite refresh cookie with CSRF protection and keep access tokens in memory; if the frontend cannot support this flow, review the threat model before choosing an alternate storage strategy.
+
+## 3. Country configuration and administration
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/countries/` | Enabled country configurations visible to the caller: currency, timezone, administrative levels, map bounds, enabled data layers and policy/config version |
+| `GET /api/v1/countries/{countryCode}/admin-areas/` | Search hierarchy by `parentId`, `levelCode`, text and active date |
+| `GET /api/v1/countries/{countryCode}/admin-areas/{id}/` | Area metadata and geometry/boundary version metadata |
+| `GET /api/v1/countries/{countryCode}/data-quality/` | Ingestion freshness, coverage and issue counts visible to the caller |
+| `GET /api/v1/countries/{countryCode}/sources/` | Authorized data-source catalog and last successful import metadata; never includes credentials |
+
+The hierarchy labels are config values: Kenya County → Sub-county → Ward; Nigeria State → LGA → Ward. The country is the root. Do not expose a fixed `county` property for Nigerian responses.
+
+## 4. Facility and map endpoints
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/facilities/` | Search by country, area, facility type, reporting status and derived resource status |
+| `GET /api/v1/facilities/{facilityId}/` | Facility registry and reporting metadata |
+| `GET /api/v1/facilities/{facilityId}/inventory/` | Authorized current inventory view for one facility |
+| `GET /api/v1/map/layers/` | Layer catalog, availability, provenance and supported filters for country/area |
+| `GET /api/v1/map/features/` | Bounded GeoJSON FeatureCollection for a layer; accepts `countryCode`, `layer`, `bbox`, `adminAreaId`, `from`, `to`, `commodityId`, `status` |
+
+The map layer catalog can include facilities, shortage status, surplus candidates, expiry risk, verified disease signals, population, flood exposure, road network, travel-time accessibility and priority index. A layer is enabled only when an authorized source and processing method exist. Return `available: false` with a reason such as `NO_APPROVED_SOURCE` instead of filling the gap with simulated data. Data-heavy national layers may move to vector tiles after use and licensing are known.
+
+Facility list response envelope (placeholder UUID is not a stored record):
+
+```json
+{
+  "count": 0,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "countryCode": "KE",
+      "externalIdentifier": null,
+      "name": "EXAMPLE ONLY — no facility record",
+      "facilityType": {"code": "", "label": ""},
+      "administrativeArea": {"id": "00000000-0000-4000-8000-000000000002", "levelCode": "", "name": ""},
+      "location": null,
+      "reporting": {"status": "unknown", "lastObservedAt": null, "lastReceivedAt": null},
+      "resourceStatus": "unknown",
+      "provenance": {"origin": "SIMULATED", "sourceId": null, "observedAt": null, "quality": "unknown"}
+    }
+  ]
+}
+```
+
+GeoJSON coordinates follow RFC 7946 `[longitude, latitude]` order. Set `geometry: null` when no validated location exists. A feature's `properties` must include stable `id`, `countryCode`, `layer`, `provenance`, `observedAt`, and only the layer-specific attributes needed by the UI.
+
+## 5. Dashboard, inventory, expiry and signals
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/dashboard/overview/` | KPI aggregates, priority counts and freshness for country/area/period |
+| `GET /api/v1/dashboard/trends/` | Time series for requested metric codes and interval |
+| `GET /api/v1/inventory/batches/` | Batch search by country, area, facility, commodity, stock status, expiry range and as-of time |
+| `GET /api/v1/inventory/summary/` | Quantity/status aggregates grouped by commodity, facility or admin area |
+| `GET /api/v1/expiry-risk/` | Batches crossing configured expiry-risk windows; estimated value only if an approved price source exists |
+| `GET /api/v1/signals/surveillance/` | Disease surveillance records, verification state and aggregation level |
+| `GET /api/v1/signals/context/` | Separate flood/climate/accessibility indicators, never implicitly an outbreak confirmation |
+
+Example dashboard query: `GET /api/v1/dashboard/overview/?countryCode=KE&adminAreaId={uuid}&period=30d`. The response should return a `metrics` object with `value`, `unit`, `change`, `window`, and provenance/quality metadata per metric. Counts must derive from eligible, current data and expose the denominator and cutoff. Currency metric values must use the selected country's configured code. The current frontend's `248`/`316` monitored-facility KPIs conflict with its 9/7 mock point records; server values must not mimic those constants.
+
+Example batch row (no actual batch is represented):
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000003",
+  "facilityId": "00000000-0000-4000-8000-000000000001",
+  "commodity": {"id": "00000000-0000-4000-8000-000000000004", "code": "", "name": ""},
+  "batchIdentifier": null,
+  "quantityOnHand": "0",
+  "quantityReserved": "0",
+  "quantityAvailable": "0",
+  "unit": "",
+  "expiryDate": null,
+  "daysOfStock": null,
+  "stockStatus": "unknown",
+  "asOf": null,
+  "provenance": {"origin": "SIMULATED", "sourceId": null, "observedAt": null, "quality": "unknown"}
+}
+```
+
+## 6. Forecast, prioritisation, optimisation and simulation jobs
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /api/v1/forecast-runs/` | Submit a forecast job with country, scope, commodity IDs and horizon |
+| `GET /api/v1/forecast-runs/{id}/` | Run metadata, uncertainty and result links |
+| `POST /api/v1/priority-runs/` | Submit an explainable prioritisation run with config version |
+| `GET /api/v1/priority-runs/{id}/` | Scores, factor contributions, missing inputs and evidence quality |
+| `POST /api/v1/optimisation-runs/` | Submit a constrained candidate-generation job |
+| `GET /api/v1/optimisation-runs/{id}/` | Solver status, data cutoff, candidate list and infeasibility reasons |
+| `GET /api/v1/recommendations/{id}/` | Candidate detail, alternatives, safety checks, explanation, expiry and route assumptions |
+| `POST /api/v1/scenario-runs/` | Submit isolated what-if inputs; no operational state changes |
+| `GET /api/v1/scenario-runs/{id}/` | Baseline/scenario comparison and assumptions |
+| `GET /api/v1/jobs/{jobId}/` | Shared job state and safe error detail |
+| `POST /api/v1/jobs/{jobId}/cancel/` | Best-effort cancellation for cancellable work |
+
+Optimisation example request:
+
+```json
+{
+  "countryCode": "KE",
+  "administrativeAreaId": null,
+  "commodityIds": ["00000000-0000-4000-8000-000000000004"],
+  "asOf": "2026-01-02T10:15:30Z",
+  "constraints": {"minimumRemainingShelfLifeDays": null, "maximumRouteHours": null},
+  "objectiveProfile": "approved-default"
+}
+```
+
+The request supplies policy choices, not permission to bypass them. Server-side country configuration is authoritative. Missing or unapproved safety parameters must make a candidate ineligible or make the run fail validation.
+
+Accepted asynchronous response:
+
+```json
+{
+  "jobId": "00000000-0000-4000-8000-000000000005",
+  "resourceId": "00000000-0000-4000-8000-000000000006",
+  "status": "queued",
+  "statusUrl": "/api/v1/jobs/00000000-0000-4000-8000-000000000005/",
+  "resultUrl": "/api/v1/optimisation-runs/00000000-0000-4000-8000-000000000006/",
+  "submittedAt": "2026-01-02T10:15:30Z",
+  "idempotencyKey": "client-generated-key"
+}
+```
+
+Job state values: `queued`, `running`, `succeeded`, `failed`, `cancel_requested`, `cancelled`. A succeeded job can still return solver result `FEASIBLE`, `OPTIMAL`, or `INFEASIBLE`; job state and solver state are different. Clients poll with backoff using `statusUrl`. Use `Idempotency-Key` on POST submissions and return the original job for a same-caller replay. Jobs are scoped to their owner/country grant; guessed UUIDs must not disclose existence.
+
+## 7. Transfer workflow, logistics and sustainability
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/transfers/` | List transfers by country, area and workflow state |
+| `POST /api/v1/transfers/` | Create a proposed transfer from an eligible recommendation or validated manual plan |
+| `GET /api/v1/transfers/{id}/` | Transfer lines, state and history |
+| `POST /api/v1/transfers/{id}/approve/` | Approve/reject as an authorized independent approver |
+| `POST /api/v1/transfers/{id}/dispatch/` | Record a dispatch event from an authorized user/system |
+| `POST /api/v1/transfers/{id}/receive/` | Confirm receipt, quantities and evidence |
+| `POST /api/v1/transfers/{id}/cancel/` | Cancel with reason under transition rules |
+| `GET /api/v1/routes/estimate/` | Estimate route using available licensed network version, with method and uncertainty |
+| `GET /api/v1/logistics/disruptions/` | Current authorized route disruption/context layer |
+| `GET /api/v1/sustainability/summary/` | Modelled estimates and verified outcomes as separate metric series |
+
+Creating or approving a recommendation never dispatches stock. Approval, dispatch and receipt are separate auditable transitions. Transfer writes require an `If-Match`/version or equivalent optimistic-lock token to prevent concurrent state changes. Sustainability reports distinguish `ESTIMATED` potential from verified outcomes and state transport assumptions/method versions.
+
+## 8. Error format
+
+All API errors use a stable envelope. Do not expose stack traces, SQL, source payloads, or whether a forbidden UUID exists.
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "The request could not be processed.",
+    "details": {"countryCode": ["This country is outside the caller's scope."]},
+    "requestId": "req-example"
+  }
+}
+```
+
+| HTTP status | Example code | Use |
+| --- | --- | --- |
+| 400 | `validation_error` | Invalid shape, unknown filter or field-level validation |
+| 401 | `authentication_required` / `token_expired` | Missing or invalid credentials |
+| 403 | `permission_denied` | Authenticated caller lacks role/scope |
+| 404 | `not_found` | Missing or deliberately concealed out-of-scope object |
+| 409 | `state_conflict` / `idempotency_conflict` | Invalid workflow transition or same key/different payload |
+| 422 | `domain_rule_failed` | Valid request shape but impossible/ineligible domain request |
+| 429 | `rate_limited` | Throttle exceeded, include `Retry-After` |
+| 500 | `internal_error` | Unexpected failure with request ID only |
+| 503 | `dependency_unavailable` | Required service temporarily unavailable |
+
+Configure DRF exception handling to preserve this format for serializer errors, authentication, permissions, throttles and application/domain exceptions. OpenAPI must describe error responses on every operation.
+
+## 9. Pagination, filtering, exports and OpenAPI
+
+Use cursor pagination for high-volume chronological/audit streams and page-number pagination for bounded directories; document ordering stability. Whitelist sortable/filterable fields. Large report and GeoJSON exports should be asynchronous jobs with expiring, authorization-checked download URLs. Never return unbounded GeoJSON.
+
+Publish `GET /api/schema/` as the OpenAPI JSON document and Swagger/Redoc only in authorized non-public environments. Add `@extend_schema` examples, tags and error responses; validate that the schema builds in CI. See [drf-spectacular](https://drf-spectacular.readthedocs.io/en/latest/readme.html).
+
+## 10. Frontend adaptation required before enabling real API data
+
+1. Add `src/services/api.ts`, typed request/response DTOs and a normalized API adapter; remove direct imports of `src/data.ts` from pages after a feature's endpoint is ready.
+2. Replace the flattened `Facility` shape (`id`, `area`, `city`, `[longitude, latitude]`, `status`, one `stock` name, `days`) with UUID, `countryCode`, `externalIdentifier`, `facilityType`, administrative-area UUID/path, nullable GeoJSON location, reporting metadata, and provenance. Keep stock state in inventory/derived-signal DTOs.
+3. Replace `inventoryRows` with country-aware inventory batch records (`id`, facility UUID, country commodity UUID, batch, on-hand/reserved/available quantity, unit, expiry, as-of, days-of-stock nullable, status, provenance). The current inventory rows contain no country field and remain unchanged when the selector switches to Nigeria.
+4. Make `status` a derived response with `statusPolicyVersion`, threshold context and `asOf`; do not store it as facility master data. `days` becomes nullable and names its consumption period.
+5. Country config changes from presentation-only `name/currency/admin/center/zoom/areas` to server config: currency code, time zone, level hierarchy, map bounds, policy version and layer availability. Area options become ID-bearing tree nodes.
+6. Change map coordinates from anonymous tuples to GeoJSON geometry `[longitude, latitude]` and use layer catalog + bounded feature requests. Current `MapView` supports clustered facility points only; its layer selection restyles those points, not shortage, expiry, outbreak, population, flood, roads or travel-time features.
+7. Change dashboard `trendData` from unlabeled week strings to time-bucketed, scoped metric points with dates, unit, denominator and provenance. Current KPIs and the seven trend points are hardcoded and not consistent with facility fixtures.
+8. Model simulation as request + asynchronous job + result with baseline run, assumptions and uncertainty. Current result values are constants unrelated to scenario inputs.
+9. Resource optimisation screens must consume recommendation/check/route records and show ineligible reasons; current generic table page is not an optimisation workflow. Sustainability values must carry `ESTIMATED` or verified provenance and a method.
+10. Wire sign-in, role/scope-aware route guards, loading/empty/error/stale states, cancellation and polling. The current “Alex Morgan” identity is static, and no API client, auth state or mock API handler exists.
+
+## 11. Explicit exclusions
+
+This contract does not claim any live facility registry, inventory, outbreak, population, flood, road or surveillance integration. It does not promise autonomous transfers, patient-level data or a validated GHRPI/forecasting model. Enable each data domain only after its source, rights, owner, quality rules and refresh behavior are agreed.
