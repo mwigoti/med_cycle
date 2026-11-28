@@ -76,5 +76,7 @@ def test_openapi_and_documentation_pages_load():
 
     assert schema.status_code == 200
     assert "MedCycle API" in str(schema.data)
+    assert "/api/v1/auth/me/" in schema.data["paths"]
+    assert schema.data["paths"]["/api/v1/"]["get"]["responses"]["200"]["content"]
     assert swagger.status_code == 200
     assert redoc.status_code == 200

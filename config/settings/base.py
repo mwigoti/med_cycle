@@ -10,7 +10,7 @@ env_file = BASE_DIR / ".env"
 if env_file.exists():
     env.read_env(env_file)
 
-SECRET_KEY = env.str("SECRET_KEY", default="dev-only-insecure-medcycle-key")
+SECRET_KEY = env.str("SECRET_KEY", default="")
 DEBUG = False
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "web"])
 
@@ -62,7 +62,7 @@ TEMPLATES = [
     },
 ]
 
-DATABASES = {"default": env.db("DATABASE_URL", default="postgis://medcycle:medcycle_local_dev_password@db:5432/medcycle")}
+DATABASES = {"default": env.db("DATABASE_URL")}
 DATABASES["default"]["ENGINE"] = "django.contrib.gis.db.backends.postgis"
 DATABASES["default"].setdefault("CONN_MAX_AGE", env.int("DB_CONN_MAX_AGE", default=60))
 

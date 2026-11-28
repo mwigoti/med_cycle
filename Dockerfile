@@ -6,16 +6,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        binutils \
-        gdal-bin \
-        libgdal-dev \
-        libgeos-dev \
-        libproj-dev \
+        libgdal36 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements/base.txt /tmp/requirements.txt
-RUN python -m pip install --no-cache-dir --requirement /tmp/requirements.txt
+ARG REQUIREMENTS_FILE=base.txt
+COPY requirements/ /tmp/requirements/
+RUN python -m pip install --no-cache-dir --requirement "/tmp/requirements/${REQUIREMENTS_FILE}"
 
 RUN groupadd --system medcycle \
     && useradd --system --gid medcycle --create-home --home-dir /home/medcycle medcycle

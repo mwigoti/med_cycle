@@ -1,7 +1,7 @@
 from .base import *  # noqa: F403
 
 DEBUG = False
-SECRET_KEY = "test-only-not-a-secret"
+SECRET_KEY = "test-only-key-long-enough-for-sha256-signing"
 ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 DATABASES["default"]["TEST"] = {"TEMPLATE": "template_postgis"}  # noqa: F405
 CELERY_TASK_ALWAYS_EAGER = True
