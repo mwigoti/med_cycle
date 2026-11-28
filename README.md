@@ -60,7 +60,7 @@ Run the test suite in Compose:
 docker compose --profile test run --rm test
 ```
 
-The test database uses the PostGIS-enabled `template_postgis` database created by the PostgreSQL init script. For a non-container local Python environment, install `requirements/dev.txt`, ensure PostGIS and Redis are running, copy `.env.example` to `.env`, set `DJANGO_SETTINGS_MODULE=config.settings.development`, then run `python manage.py migrate` and `pytest`.
+The test database uses the PostGIS-enabled `template_postgis` database created by the PostgreSQL init script. For a non-container local Python environment, install `requirements/dev.txt`, ensure PostGIS and Redis are running, copy `.env.example` to `.env`, change `DATABASE_URL` and `REDIS_URL` to `127.0.0.1` host addresses (for example `postgis://medcycle:password@127.0.0.1:5432/medcycle`), set `DJANGO_SETTINGS_MODULE=config.settings.development`, then run `python manage.py migrate` and `pytest`.
 
 ### Settings modules and dependency sets
 

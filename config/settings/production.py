@@ -8,6 +8,11 @@ ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])  # noqa: F405
 if not ALLOWED_HOSTS:
     raise ImproperlyConfigured("ALLOWED_HOSTS must contain at least one production host.")
 
+DATABASES["default"] = env.db("DATABASE_URL")  # noqa: F405
+DATABASES["default"]["ENGINE"] = "django.contrib.gis.db.backends.postgis"
+CELERY_BROKER_URL = env.str("REDIS_URL")  # noqa: F405
+CELERY_RESULT_BACKEND = env.str("CELERY_RESULT_BACKEND", default=CELERY_BROKER_URL)  # noqa: F405
+
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])  # noqa: F405
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])  # noqa: F405
 if not CORS_ALLOWED_ORIGINS:
