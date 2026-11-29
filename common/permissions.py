@@ -105,3 +105,22 @@ class PrioritisationScopePermission(_ScopedReadPermission):
         self.allowed_roles = (PRIORITISATION_RUN_ROLES if request.method in ("POST", "PUT", "PATCH", "DELETE")
                               else PRIORITISATION_READ_ROLES)
         return super().has_permission(request, view)
+
+
+OPTIMISATION_READ_ROLES = CAPACITY_READ_ROLES | {RoleGrant.Role.PLANNER, RoleGrant.Role.VIEWER}
+OPTIMISATION_RUN_ROLES = {
+    RoleGrant.Role.PLATFORM_ADMIN,
+    RoleGrant.Role.COUNTRY_ADMIN,
+    RoleGrant.Role.DATA_STEWARD,
+    RoleGrant.Role.ANALYST,
+    RoleGrant.Role.PLANNER,
+}
+
+
+class OptimisationScopePermission(_ScopedReadPermission):
+    allowed_roles = OPTIMISATION_READ_ROLES
+
+    def has_permission(self, request, view):
+        self.allowed_roles = (OPTIMISATION_RUN_ROLES if request.method in ("POST", "PUT", "PATCH", "DELETE")
+                              else OPTIMISATION_READ_ROLES)
+        return super().has_permission(request, view)

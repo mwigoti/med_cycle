@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "apps.capacity.apps.CapacityConfig",
     "apps.forecasting.apps.ForecastingConfig",
     "apps.prioritisation.apps.PrioritisationConfig",
+    "apps.optimisation.apps.OptimisationConfig",
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "django_filters",
