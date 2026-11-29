@@ -106,6 +106,8 @@
 
 ## Phase 8 — Route intelligence and constrained optimisation
 
+**Implemented slice:** versioned route input, country/commodity default-deny transfer policy, sourced batch-level CP-SAT allocation, FEFO supply, demand/safety-stock/commitment accounting, receiving-storage and cold-chain gates, nearest-feasible baseline, persisted input snapshots, comparison metrics, scoped APIs and advisory-only recommendations. See [optimisation-engine.md](optimisation-engine.md). Licensed road-network ingestion, live route updates, transfer approval/execution and frontend integration remain future work.
+
 **Outputs**
 
 - Approve and load licensed road network and route-disruption data; implement RouteEstimate with versioned inputs and limitations.

@@ -195,8 +195,8 @@ def solve_optimisation(snapshot, *, max_seconds=20):
         variables.append(x)
         used.append(y)
 
-    # Shared source batch stock, destination demand/receiving capacity, and route vehicle capacity.
-    for field in ("batchId", "destinationFacilityId", "routeEstimateId"):
+    # Shared source batch stock, receiving capacity, and route vehicle capacity.
+    for field in ("batchId", "receivingCapacityGroup", "routeEstimateId"):
         grouped = {}
         for index, candidate in enumerate(candidates):
             key = candidate.get(field)
@@ -205,18 +205,26 @@ def solve_optimisation(snapshot, *, max_seconds=20):
         for key, indices in grouped.items():
             if field == "batchId":
                 limit = _quantity(min((_decimal(candidates[i]["eligibleQuantity"]) for i in indices)))
-            elif field == "destinationFacilityId":
-                requested = _quantity(demand.get(key, candidates[indices[0]]["destinationDemand"]))
+            elif field == "receivingCapacityGroup":
                 receiver = _quantity(min((_decimal(candidates[i].get("receivingCapacity", 0)) for i in indices)))
-                limit = min(requested, receiver)
+                limit = receiver
             else:
                 limit = _quantity(min((_decimal(candidates[i].get("transportCapacity", 0)) for i in indices)))
             model.Add(sum(variables[i] for i in indices) <= limit)
 
+    # Destination demand is shared across every compatible storage class and route.
+    for destination, required in demand.items():
+        indices = [i for i, candidate in enumerate(candidates)
+                   if candidate["destinationFacilityId"] == destination]
+        if indices:
+            model.Add(sum(variables[i] for i in indices) <= _quantity(required))
+
     total_coverage = sum(variables)
     objectives = [("MAX", total_coverage)]
 
-    positive_destinations = {key: _quantity(value) for key, value in demand.items() if _quantity(value) > 0}
+    reachable_destinations = {candidate["destinationFacilityId"] for candidate in candidates}
+    positive_destinations = {key: _quantity(value) for key, value in demand.items()
+                             if _quantity(value) > 0 and key in reachable_destinations}
     if positive_destinations:
         minimum_ratio = model.NewIntVar(0, FAIRNESS_SCALE, "minimum_destination_coverage")
         for destination, required in positive_destinations.items():
@@ -269,8 +277,9 @@ def nearest_surplus_baseline(snapshot):
         route_caps[candidate["routeEstimateId"]] = min(
             route_caps.get(candidate["routeEstimateId"], _quantity(candidate["transportCapacity"])),
             _quantity(candidate["transportCapacity"]))
-        receiver_caps[candidate["destinationFacilityId"]] = min(
-            receiver_caps.get(candidate["destinationFacilityId"], _quantity(candidate["receivingCapacity"])),
+        receiving_group = candidate.get("receivingCapacityGroup", candidate["destinationFacilityId"])
+        receiver_caps[receiving_group] = min(
+            receiver_caps.get(receiving_group, _quantity(candidate["receivingCapacity"])),
             _quantity(candidate["receivingCapacity"]))
     allocations = []
     for destination in sorted(demand):
@@ -279,7 +288,8 @@ def nearest_surplus_baseline(snapshot):
                                       row["sourceFacilityId"], row["batchId"]))
         for candidate in options:
             quantity = min(demand[destination], supply[candidate["batchId"]],
-                           route_caps[candidate["routeEstimateId"]], receiver_caps[destination])
+                           route_caps[candidate["routeEstimateId"]],
+                           receiver_caps[candidate.get("receivingCapacityGroup", destination)])
             if quantity <= 0:
                 continue
             candidate_copy = dict(candidate)
@@ -288,7 +298,7 @@ def nearest_surplus_baseline(snapshot):
             demand[destination] -= quantity
             supply[candidate["batchId"]] -= quantity
             route_caps[candidate["routeEstimateId"]] -= quantity
-            receiver_caps[destination] -= quantity
+            receiver_caps[candidate.get("receivingCapacityGroup", destination)] -= quantity
             if demand[destination] <= 0:
                 break
     recommendations = _make_allocations([row for row, _ in allocations], [qty for _, qty in allocations])

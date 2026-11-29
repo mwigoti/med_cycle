@@ -33,6 +33,18 @@ def test_solver_respects_demand_batch_route_and_receiving_capacity():
     assert result["recommendations"][0]["modelVersion"] == MODEL_VERSION
 
 
+def test_destination_demand_is_shared_across_storage_capacity_groups():
+    ambient = candidate("ambient", batch="b1", route="r1", quantity="10", receiving="10")
+    cold = candidate("cold", batch="b2", route="r2", quantity="10", receiving="10")
+    ambient["receivingCapacityGroup"] = "d1:AMBIENT"
+    cold["receivingCapacityGroup"] = "d1:COLD"
+    result = solve_optimisation({
+        "candidates": [ambient, cold],
+        "demandByDestination": {"d1": "5"},
+    })
+    assert sum(float(row["recommendedQuantity"]) for row in result["recommendations"]) == 5
+
+
 @pytest.mark.parametrize("failed", REQUIRED_CONSTRAINTS)
 def test_any_failed_hard_constraint_excludes_recommendation(failed):
     arc = candidate("blocked")

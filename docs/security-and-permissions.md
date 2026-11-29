@@ -1,6 +1,6 @@
 # MedCycle security and permissions
 
-**Status:** proposed baseline; production authorization and legal requirements require owner review. No authentication or authorization exists in the current frontend.
+**Status:** backend role-grant and scope baseline is implemented; production authorization, privacy and legal requirements still require owner review. No authentication or authorization exists in the current frontend.
 
 ## 1. Security principles
 
@@ -34,6 +34,8 @@ The identity module now provides `Organization`, `Membership` and `RoleGrant`. I
 Surveillance and healthcare capacity are sensitive, country/area-scoped data. Surveillance reads require an active grant for platform administrators, country administrators, data stewards, analysts, or auditors. Capacity reads additionally allow planners, logistics operators, and transfer approvers. Expired or inactive memberships/grants do not authorize access. Scope is applied before filters and aggregations; query parameters cannot widen it. Out-of-scope facilities are concealed as 404s in facility readiness. This phase exposes no general-purpose write API for these records. Synthetic demonstration fixtures are opt-in, DEBUG-only, and carry SIMULATED provenance.
 
 Forecast creation is limited to platform/country administrators, data stewards, analysts, and planners with an active matching country/area grant. Run polling and forecast-value reads are scope filtered. Expiry-risk rows inherit inventory read scope. A `POTENTIAL_REVIEW` expiry flag is not authorization to move stock; transfer approval and movement rules still apply. Forecast input summaries expose only aggregate context metadata and do not expose disease case details.
+
+Optimisation run creation is limited to platform/country administrators, data stewards, analysts and planners. Recommendation reads additionally allow scoped viewers, logistics operators and transfer approvers, but each recommendation is returned only when both its source and destination are in the reader's scope. Comparison requires an analysis-run role. Recommendations remain advisory; no approval or dispatch action is implemented by this module.
 
 Every collection queryset must be filtered to effective country and area scope before filtering, aggregation, pagination, serialization, export or job submission. Object-level checks run after the scoped queryset to reduce IDOR risks. Celery tasks store the requester/grant snapshot and re-check that authorization is still valid before returning sensitive results or performing a state transition.
 

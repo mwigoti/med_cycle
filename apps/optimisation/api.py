@@ -97,8 +97,8 @@ class OptimisationRunCreateView(APIView):
         country = get_object_or_404(Country, code=data["countryCode"].upper(), is_active=True)
         commodity = get_object_or_404(Commodity, pk=data["commodityId"], is_active=True)
         as_of = data.get("asOf", timezone.localdate())
-        if as_of > timezone.localdate():
-            raise StockInputError("asOf cannot be a future date.")
+        if as_of != timezone.localdate():
+            raise StockInputError("asOf must be today until historical stock and commitment snapshots are available.")
 
         permitted_facilities = scope_sensitive_queryset(
             request.user, Facility.objects.filter(country=country, is_active=True), country_field="country_id",

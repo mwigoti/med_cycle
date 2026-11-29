@@ -47,7 +47,7 @@ def _consumption_rate(facility_id, commodity_id, as_of, *, lookback_days=90, min
     start = as_of - timedelta(days=lookback_days)
     observations = list(ConsumptionObservation.objects.filter(
         facility_id=facility_id, commodity_id=commodity_id, interval_start__gte=start, interval_end__lte=as_of,
-    ).order_by("interval_start", "interval_end"))
+    ).select_related("provenance").order_by("interval_start", "interval_end"))
     stockouts = list(StockoutPeriod.objects.filter(
         facility_id=facility_id, commodity_id=commodity_id, starts_on__lte=as_of,
     ).filter(Q(ends_on__isnull=True) | Q(ends_on__gt=start)))
@@ -55,13 +55,21 @@ def _consumption_rate(facility_id, commodity_id, as_of, *, lookback_days=90, min
         row.interval_start < (outage.ends_on or (as_of + timedelta(days=1))) and
         row.interval_end > outage.starts_on for outage in stockouts
     )]
+    ordered = sorted(eligible, key=lambda row: (row.interval_start, row.interval_end))
+    if any(current.interval_start < previous.interval_end for previous, current in zip(ordered, ordered[1:])):
+        return {"status": "MISSING", "dailyRate": None, "observedDays": 0,
+                "provenanceIds": [str(row.provenance_id) for row in eligible],
+                "provenanceOrigins": [row.provenance.origin for row in eligible],
+                "warning": "OVERLAPPING_CONSUMPTION_PERIODS"}
     observed_days = sum((row.interval_end - row.interval_start).days for row in eligible)
     if observed_days < minimum_days:
         return {"status": "MISSING", "dailyRate": None, "observedDays": observed_days,
-                "provenanceIds": [str(row.provenance_id) for row in eligible]}
+                "provenanceIds": [str(row.provenance_id) for row in eligible],
+                "provenanceOrigins": [row.provenance.origin for row in eligible]}
     total = sum((row.quantity_consumed for row in eligible), Decimal("0"))
     return {"status": "ZERO" if total == 0 else "AVAILABLE", "dailyRate": total / observed_days,
-            "observedDays": observed_days, "provenanceIds": [str(row.provenance_id) for row in eligible]}
+            "observedDays": observed_days, "provenanceIds": [str(row.provenance_id) for row in eligible],
+            "provenanceOrigins": [row.provenance.origin for row in eligible]}
 
 
 def _available_by_facility(facility_ids, commodity_id, as_of):
@@ -107,19 +115,23 @@ def _effective_storage_requirement(commodity, as_of, batch_requirement=None):
             "coldChain": cold, "storageType": storage_type, "conditions": conditions}
 
 
-def _destination_storage(facility_id, required, as_of):
+def _destination_storage(facility_id, required, as_of, max_age_days=90):
     if required["storageType"] is None:
-        return {"compatible": False, "capacity": Decimal("0"), "reason": "STORAGE_CONDITION_NOT_CLASSIFIED"}
+        return {"compatible": False, "capacity": Decimal("0"), "reason": "STORAGE_CONDITION_NOT_CLASSIFIED",
+                "provenanceIds": [], "provenanceOrigins": []}
     rows = StorageCapacity.objects.select_for_update().filter(
         facility_id=facility_id, reporting_period__end_date__lte=as_of,
+        reporting_period__end_date__gte=as_of - timedelta(days=max_age_days),
         storage_type=required["storageType"],
-    ).select_related("reporting_period").order_by("-reporting_period__end_date")
+    ).select_related("reporting_period", "provenance").order_by("-reporting_period__end_date")
     latest_period = rows.values_list("reporting_period__end_date", flat=True).first()
     if latest_period is None:
-        return {"compatible": False, "capacity": Decimal("0"), "reason": "RECEIVING_STORAGE_CAPACITY_NOT_REPORTED"}
+        return {"compatible": False, "capacity": Decimal("0"), "reason": "RECEIVING_STORAGE_CAPACITY_NOT_REPORTED",
+                "provenanceIds": [], "provenanceOrigins": []}
     rows = list(rows.filter(reporting_period__end_date=latest_period))
     capacity = Decimal("0")
     compatible = False
+    provenance_ids, provenance_origins = [], []
     for row in rows:
         if row.unit == "" or row.capacity_quantity is None or row.occupied_quantity is None:
             continue
@@ -134,17 +146,22 @@ def _destination_storage(facility_id, required, as_of):
             continue
         compatible = True
         capacity += max(Decimal("0"), row.capacity_quantity - row.occupied_quantity)
+        provenance_ids.append(str(row.provenance_id))
+        provenance_origins.append(row.provenance.origin)
     reason = "COMPATIBLE" if compatible else "NO_MATCHING_STORAGE_UNIT_OR_TEMPERATURE"
-    return {"compatible": compatible, "capacity": capacity, "reason": reason}
+    return {"compatible": compatible, "capacity": capacity, "reason": reason,
+            "provenanceIds": list(dict.fromkeys(provenance_ids)),
+            "provenanceOrigins": list(dict.fromkeys(provenance_origins))}
 
 
 def _commitment_totals(facility_ids, commodity_id, as_of, horizon_end):
     rows = InventoryCommitment.objects.select_for_update(of=("self",)).filter(
         facility_id__in=facility_ids, commodity_id=commodity_id, status=InventoryCommitment.Status.ACTIVE,
-    ).filter(Q(due_date__isnull=True) | Q(due_date__lte=horizon_end))
+    ).filter(Q(due_date__isnull=True) | Q(due_date__lte=horizon_end)).select_related("provenance")
     inbound = defaultdict(lambda: Decimal("0"))
     outbound = defaultdict(lambda: Decimal("0"))
     outbound_batch = defaultdict(lambda: Decimal("0"))
+    provenance_ids, provenance_origins = [], []
     for row in rows:
         if row.unit != row.commodity.unit_of_measure:
             continue
@@ -153,7 +170,9 @@ def _commitment_totals(facility_ids, commodity_id, as_of, horizon_end):
         else:
             outbound[row.facility_id] += row.quantity
             outbound_batch[row.batch_id] += row.quantity
-    return inbound, outbound, outbound_batch
+        provenance_ids.append(str(row.provenance_id))
+        provenance_origins.append(row.provenance.origin)
+    return inbound, outbound, outbound_batch, provenance_ids, provenance_origins
 
 
 def _area_permitted(policy, origin, destination):
@@ -172,6 +191,7 @@ def _build_candidates(run):
         "destinationTargetStockDays": policy.destination_target_stock_days if policy else None,
         "minimumRemainingShelfLifeDays": policy.minimum_remaining_shelf_life_days if policy else None,
         "expiryRiskWindowDays": policy.expiry_risk_window_days if policy else None,
+        "receivingCapacityMaxAgeDays": policy.receiving_capacity_max_age_days if policy else 90,
         "countryTransferPolicyId": str(policy.pk) if policy else None,
         "allowCrossAdminArea": policy.allow_cross_admin_area if policy else None,
         "planningHorizonDays": run.planning_horizon_days,
@@ -203,12 +223,15 @@ def _build_candidates(run):
         batches_by_facility[batch.facility_id].append(batch)
 
     horizon_end = as_of + timedelta(days=run.planning_horizon_days)
-    inbound, outbound, outbound_batch = _commitment_totals(facility_ids, run.commodity_id, as_of, horizon_end)
+    inbound, outbound, outbound_batch, commitment_provenance_ids, commitment_origins = _commitment_totals(
+        facility_ids, run.commodity_id, as_of, horizon_end)
     current_available = _available_by_facility(facility_ids, run.commodity_id, as_of)
     rates = {facility_id: _consumption_rate(facility_id, run.commodity_id, as_of) for facility_id in facility_ids}
     source_surplus, demand = {}, {}
     for facility_id in facility_ids:
         rate = rates[facility_id]
+        if rate.get("warning"):
+            warnings.append(f"{rate['warning']}:{facility_id}")
         if rate["dailyRate"] is None:
             warnings.append(f"CONSUMPTION_DATA_MISSING:{facility_id}")
             source_surplus[facility_id] = Decimal("0")
@@ -252,7 +275,11 @@ def _build_candidates(run):
         route_map.setdefault((route.origin_id, route.destination_id), route)
     destination_facility_ids = [facility_id for facility_id in facility_ids if demand.get(facility_id, 0) > 0]
     candidates = []
-    provenance_ids = set()
+    provenance_ids = set(commitment_provenance_ids)
+    provenance_origins = set(commitment_origins)
+    for rate in rates.values():
+        provenance_ids.update(rate.get("provenanceIds", []))
+        provenance_origins.update(rate.get("provenanceOrigins", []))
     for source_id, stock_batches in batches_by_facility.items():
         source = facility_map[source_id]
         remaining_source = source_surplus.get(source_id, Decimal("0"))
@@ -262,6 +289,7 @@ def _build_candidates(run):
                 continue
             remaining_source -= batch_surplus
             provenance_ids.add(str(batch.provenance_id))
+            provenance_origins.add(batch.provenance.origin)
             for destination_id in destination_facility_ids:
                 if source_id == destination_id:
                     continue
@@ -270,7 +298,12 @@ def _build_candidates(run):
                 days_until_expiry = (batch.expiry_date - as_of).days
                 batch_storage = _effective_storage_requirement(commodity, as_of, batch.storage_requirement)
                 batch_storage["unit"] = commodity.unit_of_measure
-                destination_capacity = _destination_storage(destination_id, batch_storage, as_of)
+                destination_capacity = _destination_storage(
+                    destination_id, batch_storage, as_of,
+                    policy.receiving_capacity_max_age_days if policy else 90,
+                )
+                provenance_ids.update(destination_capacity.get("provenanceIds", []))
+                provenance_origins.update(destination_capacity.get("provenanceOrigins", []))
                 compatible = not CommodityCompatibility.objects.filter(
                     commodity=commodity, is_compatible=False,
                     compatible_commodity_id__in=stock_commodity_ids[destination_id],
@@ -279,8 +312,11 @@ def _build_candidates(run):
                     commodity_id__in=stock_commodity_ids[destination_id],
                 ).exists()
                 storage_compatible = destination_capacity["compatible"]
+                transport_cold_chain = bool(route and (
+                    route.supports_frozen if batch_storage["storageType"] == StorageCapacity.StorageType.FROZEN
+                    else route.supports_cold_chain))
                 cold_supported = (not batch_storage["coldChain"] or
-                                  bool(route and route.supports_cold_chain and destination_capacity["compatible"]))
+                                  (transport_cold_chain and destination_capacity["compatible"]))
                 route_ok = bool(route and route.capacity_unit == commodity.unit_of_measure and route.transport_capacity > 0 and
                             route.distance_km is not None and route.travel_time_minutes is not None)
                 country_allowed = bool(policy and policy.allow_in_country_transfers and
@@ -312,6 +348,9 @@ def _build_candidates(run):
                     continue  # a missing sourced route fails transport/cold-chain evidence explicitly
                 if route.provenance_id:
                     provenance_ids.add(str(route.provenance_id))
+                    provenance_origins.add(route.provenance.origin)
+                if route.transport_cost_per_unit is not None and route.currency_code != run.country.currency_code:
+                    warnings.append(f"ROUTE_COST_CURRENCY_UNVERIFIED:{route.pk}")
                 candidates.append({
                     "candidateId": str(uuid.uuid5(uuid.NAMESPACE_URL,
                         f"{batch.pk}:{destination_id}:{route.pk}")),
@@ -322,11 +361,15 @@ def _build_candidates(run):
                     "eligibleQuantity": str(batch_surplus), "sourceSurplus": str(source_surplus[source_id]),
                     "destinationDemand": str(demand[destination_id]),
                     "receivingCapacity": str(destination_capacity["capacity"]),
+                    "receivingCapacityGroup": f"{destination_id}:{batch_storage['storageType']}",
                     "transportCapacity": str(route.transport_capacity), "unit": commodity.unit_of_measure,
                     "routeEstimateId": str(route.pk), "travelDistanceKm": str(route.distance_km),
                     "travelTimeMinutes": route.travel_time_minutes,
-                    "costPerUnit": str(route.transport_cost_per_unit) if route.transport_cost_per_unit is not None else None,
-                    "currencyCode": route.currency_code or run.country.currency_code,
+                    "costPerUnit": (str(route.transport_cost_per_unit)
+                                    if route.transport_cost_per_unit is not None and
+                                    route.currency_code == run.country.currency_code else None),
+                    "currencyCode": (route.currency_code if route.transport_cost_per_unit is not None and
+                                     route.currency_code == run.country.currency_code else None),
                     "daysUntilExpiry": days_until_expiry, "expiryRiskWindowDays": policy.expiry_risk_window_days if policy else 0,
                     "storageAssessment": "COMPATIBLE" if storage_compatible else destination_capacity["reason"],
                     "coldChainAssessment": "SUPPORTED" if cold_supported else "NOT_SUPPORTED",
@@ -336,11 +379,19 @@ def _build_candidates(run):
                                    f"{commodity.unit_of_measure} of evidenced unmet requirement at {destination.name}; "
                                    "the proposal remains subject to independent approval and live revalidation."),
                 })
+    if "SIMULATED" in provenance_origins:
+        warnings.append("SIMULATED_INPUTS_INCLUDED_NOT_OPERATIONAL_RECOMMENDATIONS")
     return {"candidates": candidates, "demandByDestination": {str(key): str(value) for key, value in demand.items()},
             "warnings": list(dict.fromkeys(warnings)), "provenanceIds": sorted(provenance_ids),
+            "provenanceOrigins": sorted(provenance_origins),
             "facilityCount": len(facilities), "batchCount": len(batches), "sourceSurplusByFacility": {
                 str(key): str(value) for key, value in source_surplus.items()},
             "demandRateStatusByFacility": {str(key): value["status"] for key, value in rates.items()},
+            "demandRateInputsByFacility": {str(key): {
+                "status": value["status"],
+                "dailyRate": str(value["dailyRate"]) if value["dailyRate"] is not None else None,
+                "observedDays": value["observedDays"], "provenanceIds": value["provenanceIds"],
+            } for key, value in rates.items()},
             "dataCutoff": timezone.now().isoformat(), "assumptions": assumptions}
 
 
@@ -383,18 +434,21 @@ def run_optimisation(run_id):
         run.save(update_fields=("status", "error_code", "error_message", "updated_at"))
     with transaction.atomic():
         run = OptimisationRun.objects.select_for_update().select_related("country", "commodity").get(pk=run_id)
-        snapshot = _build_candidates(run)
-        # Persist an immutable input snapshot before solving so any retry uses identical inputs.
-        run.input_snapshot = snapshot
-        run.assumptions = {**run.assumptions, **snapshot["assumptions"]}
-        run.input_summary = {key: snapshot[key] for key in (
-            "facilityCount", "batchCount", "provenanceIds", "dataCutoff", "demandRateStatusByFacility",
-            "sourceSurplusByFacility",
-        )}
-        run.model_version = MODEL_VERSION
-        run.objective_method = OBJECTIVE_METHOD
-        run.save(update_fields=("input_snapshot", "assumptions", "input_summary", "model_version",
-                                "objective_method", "updated_at"))
+        if run.input_snapshot:
+            snapshot = run.input_snapshot
+        else:
+            snapshot = _build_candidates(run)
+            # Persist an immutable input snapshot before solving so any retry uses identical inputs.
+            run.input_snapshot = snapshot
+            run.assumptions = {**run.assumptions, **snapshot["assumptions"]}
+            run.input_summary = {key: snapshot[key] for key in (
+                "facilityCount", "batchCount", "provenanceIds", "provenanceOrigins", "dataCutoff",
+                "demandRateStatusByFacility", "demandRateInputsByFacility", "sourceSurplusByFacility",
+            )}
+            run.model_version = MODEL_VERSION
+            run.objective_method = OBJECTIVE_METHOD
+            run.save(update_fields=("input_snapshot", "assumptions", "input_summary", "model_version",
+                                    "objective_method", "updated_at"))
     result = solve_optimisation(snapshot)
     with transaction.atomic():
         run = OptimisationRun.objects.select_for_update().get(pk=run_id)
@@ -431,8 +485,7 @@ def fail_optimisation_run(run_id, *, error_code="OPTIMISATION_FAILED", message="
 
 
 def compare_run(run):
-    result = solve_optimisation(run.input_snapshot)
-    comparison = compare_optimisation_to_baseline(run.input_snapshot, result)
+    comparison = compare_optimisation_to_baseline(run.input_snapshot, {"metrics": run.metrics})
     run.comparison = comparison
     run.save(update_fields=("comparison", "updated_at"))
     return comparison

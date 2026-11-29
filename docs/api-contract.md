@@ -1,6 +1,6 @@
 # MedCycle API contract
 
-**Status:** partially implemented. The foundation, inventory, surveillance, capacity, demand forecasting and expiry-risk routes are implemented. Other routes below remain proposals; UUIDs in examples are schema placeholders, not live records.
+**Status:** partially implemented. The foundation, inventory, surveillance, capacity, demand forecasting, expiry-risk, GHRPI and resource-optimisation routes are implemented. Transfer workflow, dashboard aggregates, route ingestion and other future routes remain proposals; UUIDs in examples are schema placeholders, not live records.
 
 ## 1. Conventions
 
@@ -239,3 +239,11 @@ This contract does not claim any live facility registry, inventory, outbreak, po
 The implemented prioritisation routes are `POST /api/v1/prioritisation/runs/`, `GET /api/v1/prioritisation/runs/{id}/`, `GET /api/v1/prioritisation/scores/`, `GET /api/v1/prioritisation/rankings/` and `GET /api/v1/prioritisation/map/`. Runs are asynchronous and return `PENDING`, `RUNNING`, `COMPLETED` or `FAILED`. Score and ranking collections accept `countryCode`, `commodityId`, `administrativeAreaId`, `periodId` and `runId`. Historical rankings accept `compareToRunId` alongside one `runId`.
 
 The model version, provisional weights, indicator contributions, missing reasons, data completeness and separate confidence accompany each score. Default weights are not approved for operational decisions. Read/write role grants and country/area scoping are enforced server-side. See [GHRPI methodology and payload examples](ghrpi-prioritisation.md) and the generated [OpenAPI schema](openapi-medcycle.yaml).
+
+## 13. Resource optimisation API (initial implementation)
+
+The implemented routes are `POST /api/v1/optimisation/runs/`, `GET /api/v1/optimisation/runs/{id}/`, `GET /api/v1/optimisation/recommendations/`, `GET /api/v1/optimisation/recommendations/{id}/` and `POST /api/v1/optimisation/recommendations/{id}/compare/`. Runs are Celery-backed and persist a solver status, model/objective versions, policy assumptions, data cutoff, input snapshot, recommendations and metrics. Recommendation reads require the caller's scope to cover both facilities. The compare action reports the saved optimiser result against the nearest-feasible-surplus baseline.
+
+The optimiser currently runs one commodity at a time. It requires an explicit country/commodity transfer policy, sufficient non-stockout consumption history, eligible batch stock, fresh compatible receiving capacity, and a sourced route estimate. Missing route, demand, storage or cost evidence is reported as unavailable or failed; the service does not synthesize routes or treat unknown cost as zero. Recommendations have `advisoryOnly: true` and `approvalRequired: true`; this API has no approval, reservation or execution endpoint.
+
+See [resource optimisation methodology and limitations](optimisation-engine.md) and the generated [OpenAPI schema](openapi-medcycle.yaml).

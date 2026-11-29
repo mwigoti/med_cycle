@@ -1134,6 +1134,149 @@ paths:
               schema:
                 $ref: '#/components/schemas/InventorySummaryResponse'
           description: ''
+  /api/v1/optimisation/recommendations/:
+    get:
+      operationId: v1_optimisation_recommendations_list
+      parameters:
+      - in: query
+        name: administrativeAreaId
+        schema:
+          type: string
+      - in: query
+        name: asOf
+        schema:
+          type: string
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: runId
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRecommendationList'
+          description: ''
+  /api/v1/optimisation/recommendations/{id}/:
+    get:
+      operationId: v1_optimisation_recommendations_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recommendation'
+          description: ''
+  /api/v1/optimisation/recommendations/{id}/compare/:
+    post:
+      operationId: v1_optimisation_recommendations_compare_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/optimisation/runs/:
+    post:
+      operationId: v1_optimisation_runs_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OptimisationRunCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OptimisationRun'
+          description: ''
+  /api/v1/optimisation/runs/{id}/:
+    get:
+      operationId: v1_optimisation_runs_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OptimisationRun'
+          description: ''
   /api/v1/prioritisation/map/:
     get:
       operationId: v1_prioritisation_map_list
@@ -2912,6 +3055,129 @@ components:
         * `RELEASE` - Reservation release
         * `TRANSFER_IN` - Transfer in
         * `TRANSFER_OUT` - Transfer out
+    OptimisationRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        commodityId:
+          type: string
+          format: uuid
+          readOnly: true
+        commodityCode:
+          type: string
+          readOnly: true
+        commodityName:
+          type: string
+          readOnly: true
+        administrativeAreaId:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        asOf:
+          type: string
+          format: date
+          readOnly: true
+        planningHorizonDays:
+          type: integer
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        solverStatus:
+          type: string
+          readOnly: true
+        modelVersion:
+          type: string
+          readOnly: true
+        objectiveMethod:
+          type: string
+          readOnly: true
+        assumptions: {}
+        inputSummary:
+          readOnly: true
+        metrics: {}
+        comparison: {}
+        warnings: {}
+        taskId:
+          type: string
+          readOnly: true
+        generatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        errorCode:
+          type: string
+          readOnly: true
+        errorMessage:
+          type: string
+          readOnly: true
+        recommendations:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - administrativeAreaId
+      - asOf
+      - commodityCode
+      - commodityId
+      - commodityName
+      - completedAt
+      - countryCode
+      - createdAt
+      - errorCode
+      - errorMessage
+      - generatedAt
+      - id
+      - inputSummary
+      - modelVersion
+      - objectiveMethod
+      - planningHorizonDays
+      - recommendations
+      - solverStatus
+      - taskId
+    OptimisationRunCreateRequest:
+      type: object
+      properties:
+        countryCode:
+          type: string
+          minLength: 2
+          maxLength: 2
+        commodityId:
+          type: string
+          format: uuid
+        administrativeAreaId:
+          type: string
+          format: uuid
+          nullable: true
+        asOf:
+          type: string
+          format: date
+        planningHorizonDays:
+          type: integer
+          maximum: 365
+          minimum: 1
+          default: 30
+      required:
+      - commodityId
+      - countryCode
     PaginatedCommodityList:
       type: object
       required:
@@ -3174,6 +3440,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PriorityScore'
+    PaginatedRecommendationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recommendation'
     PaginatedStockMovementList:
       type: object
       required:
@@ -3444,6 +3733,158 @@ components:
       - targetName
       - targetType
       - weightConfiguration
+    Recommendation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        runId:
+          type: string
+          format: uuid
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        sourceFacilityId:
+          type: string
+          format: uuid
+          readOnly: true
+        sourceFacilityName:
+          type: string
+          readOnly: true
+        destinationFacilityId:
+          type: string
+          format: uuid
+          readOnly: true
+        destinationFacilityName:
+          type: string
+          readOnly: true
+        commodityId:
+          type: string
+          format: uuid
+          readOnly: true
+        commodityCode:
+          type: string
+          readOnly: true
+        batchId:
+          type: string
+          format: uuid
+          readOnly: true
+        batchNumber:
+          type: string
+          readOnly: true
+        recommendedQuantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+        unit:
+          type: string
+          maxLength: 32
+        sourceSurplus:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+        destinationDemand:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+        travelDistanceKm:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          readOnly: true
+        estimatedTravelTimeMinutes:
+          type: integer
+          readOnly: true
+        estimatedTransportCost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        currencyCode:
+          type: string
+          readOnly: true
+        daysUntilExpiry:
+          type: integer
+          readOnly: true
+          nullable: true
+        expiryAssessment:
+          type: string
+          readOnly: true
+        storageCompatibility:
+          type: string
+          readOnly: true
+        coldChainAssessment:
+          type: string
+          readOnly: true
+        constraintsPassed:
+          readOnly: true
+        constraintsFailed:
+          readOnly: true
+        expectedShortageCoverage:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+        explanation:
+          type: string
+          readOnly: true
+        routeEstimateId:
+          type: string
+          format: uuid
+          readOnly: true
+        modelVersion:
+          type: string
+          readOnly: true
+        advisoryOnly:
+          type: boolean
+          readOnly: true
+        approvalRequired:
+          type: boolean
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - advisoryOnly
+      - approvalRequired
+      - batchId
+      - batchNumber
+      - coldChainAssessment
+      - commodityCode
+      - commodityId
+      - constraintsFailed
+      - constraintsPassed
+      - countryCode
+      - createdAt
+      - currencyCode
+      - daysUntilExpiry
+      - destinationDemand
+      - destinationFacilityId
+      - destinationFacilityName
+      - estimatedTransportCost
+      - estimatedTravelTimeMinutes
+      - expectedShortageCoverage
+      - expiryAssessment
+      - explanation
+      - id
+      - modelVersion
+      - recommendedQuantity
+      - routeEstimateId
+      - runId
+      - sourceFacilityId
+      - sourceFacilityName
+      - sourceSurplus
+      - storageCompatibility
+      - travelDistanceKm
+      - unit
     RedistributionEligibilityEnum:
       enum:
       - NOT_ELIGIBLE

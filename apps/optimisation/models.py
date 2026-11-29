@@ -16,6 +16,7 @@ class CountryTransferPolicy(UUIDTimestampedModel):
     destination_target_stock_days = models.PositiveSmallIntegerField(default=30)
     minimum_remaining_shelf_life_days = models.PositiveSmallIntegerField(default=30)
     expiry_risk_window_days = models.PositiveSmallIntegerField(default=90)
+    receiving_capacity_max_age_days = models.PositiveSmallIntegerField(default=90)
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -80,6 +81,8 @@ class RouteEstimate(UUIDTimestampedModel):
         if self.transport_cost_per_unit is not None and self.currency_code and self.origin.country_id:
             if self.currency_code != self.origin.country.currency_code:
                 errors["currency_code"] = "Route cost currency must match the country currency."
+        if self.transport_cost_per_unit is not None and not self.currency_code:
+            errors["currency_code"] = "A route cost requires an explicit currency code."
         if errors:
             raise ValidationError(errors)
 

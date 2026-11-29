@@ -119,6 +119,8 @@ Only data owners can define whether surveillance aggregates are publishable at a
 | `impact_estimate` | UUID, country, run/transfer link nullable, metric code, estimate, unit, method/version, assumptions, provenance, period | Explicitly marked estimated/modelled; estimates and verified outcomes use separate record type/status |
 | `verified_impact` | UUID, confirmed transfer/action, metric, measured value/unit, observed time, verification actor, provenance | Only recorded from an approved source/evidence; never auto-promote estimates |
 
+The initial implemented optimisation slice stores explicit country/commodity policy (`country_transfer_policy`), active inventory commitments (`inventory_commitment`), sourced commodity route estimates (`route_estimate`), and advisory `optimisation_run` / `recommendation` records. The run stores its frozen JSON candidate input snapshot and policy assumptions for reproducibility. Passed/failed checks are currently JSON fields on each recommendation and rejected-candidate details on the run; normalize into `recommendation_check` if requirements and governance need evolve independently. No transfer/approval tables or workflow endpoints are created by the optimizer.
+
 ## 8. Surveillance and facility capacity
 
 - `Disease` is a shared reportable-condition catalogue.
