@@ -43,8 +43,11 @@ class RecommendationSerializer(serializers.ModelSerializer):
     expectedShortageCoverage = serializers.DecimalField(source="expected_shortage_coverage", max_digits=18,
                                                         decimal_places=3, read_only=True)
     explanation = serializers.CharField(read_only=True)
+    routeEstimateId = serializers.UUIDField(source="route_estimate_id", read_only=True)
     modelVersion = serializers.CharField(source="model_version", read_only=True)
     approvalRequired = serializers.SerializerMethodField()
+    advisoryOnly = serializers.BooleanField(source="advisory_only", read_only=True)
+    createdAt = serializers.DateTimeField(source="created_at", read_only=True)
 
     class Meta:
         model = Recommendation
@@ -54,9 +57,9 @@ class RecommendationSerializer(serializers.ModelSerializer):
                   "travelDistanceKm", "estimatedTravelTimeMinutes", "estimatedTransportCost", "currencyCode",
                   "daysUntilExpiry", "expiryAssessment", "storageCompatibility", "coldChainAssessment",
                   "constraintsPassed", "constraintsFailed", "expectedShortageCoverage", "explanation",
-                  "modelVersion", "advisory_only", "approvalRequired", "created_at")
+                  "routeEstimateId", "modelVersion", "advisoryOnly", "approvalRequired", "createdAt")
 
-    def get_approvalRequired(self, obj):
+    def get_approvalRequired(self, obj) -> bool:
         return True
 
 
@@ -79,14 +82,15 @@ class OptimisationRunSerializer(serializers.ModelSerializer):
     errorCode = serializers.CharField(source="error_code", read_only=True)
     errorMessage = serializers.CharField(source="error_message", read_only=True)
     recommendations = serializers.SerializerMethodField()
+    createdAt = serializers.DateTimeField(source="created_at", read_only=True)
 
     class Meta:
         model = OptimisationRun
         fields = ("id", "countryCode", "commodityId", "commodityCode", "commodityName", "administrativeAreaId",
                   "asOf", "planningHorizonDays", "status", "solverStatus", "modelVersion", "objectiveMethod",
                   "assumptions", "inputSummary", "metrics", "comparison", "warnings", "taskId", "generatedAt",
-                  "completedAt", "errorCode", "errorMessage", "recommendations", "created_at")
+                  "completedAt", "errorCode", "errorMessage", "recommendations", "createdAt")
 
-    def get_recommendations(self, obj):
+    def get_recommendations(self, obj) -> list[dict]:
         queryset = getattr(obj, "_scoped_recommendations", obj.recommendations.all())
         return RecommendationSerializer(queryset, many=True).data

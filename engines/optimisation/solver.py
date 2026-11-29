@@ -36,7 +36,11 @@ def _eligible_candidates(snapshot):
         checks = candidate.get("constraints", {})
         failures = [name for name in REQUIRED_CONSTRAINTS if checks.get(name) is not True]
         if failures:
-            rejected.append({"candidateId": candidate.get("candidateId"), "failedConstraints": failures})
+            rejected.append({"candidateId": candidate.get("candidateId"),
+                             "sourceFacilityId": candidate.get("sourceFacilityId"),
+                             "destinationFacilityId": candidate.get("destinationFacilityId"),
+                             "batchId": candidate.get("batchId"),
+                             "failedConstraints": failures})
         elif _quantity(candidate.get("eligibleQuantity", 0)) <= 0:
             rejected.append({"candidateId": candidate.get("candidateId"),
                              "failedConstraints": ["source_surplus_quantity_is_zero"]})
@@ -84,7 +88,7 @@ def _make_allocations(candidates, quantities):
         quantity = Decimal(scaled_quantity) / QUANTITY_SCALE
         cost = None
         if candidate.get("costPerUnit") is not None:
-            cost = quantity * _decimal(candidate["costPerUnit"])
+            cost = (quantity * _decimal(candidate["costPerUnit"])).quantize(Decimal("0.0001"))
         expiry_days = candidate.get("daysUntilExpiry")
         risk_window = int(candidate.get("expiryRiskWindowDays", 0) or 0)
         expiry_assessment = "EXPIRING_BEFORE_POLICY_WINDOW" if expiry_days is not None and expiry_days <= risk_window else "IN_DATE"
@@ -174,7 +178,8 @@ def solve_optimisation(snapshot, *, max_seconds=20):
     if not candidates:
         return {"solverStatus": "INFEASIBLE", "recommendations": [], "rejectedCandidates": rejected,
                 "metrics": calculate_metrics([], demand), "objectiveMethod": OBJECTIVE_METHOD,
-                "warnings": ["NO_CANDIDATE_PASSED_ALL_HARD_CONSTRAINTS"]}
+                "warnings": list(dict.fromkeys(snapshot.get("warnings", []) +
+                                               ["NO_CANDIDATE_PASSED_ALL_HARD_CONSTRAINTS"]))}
 
     model = cp_model.CpModel()
     variables, used = [], []
@@ -300,9 +305,11 @@ def compare_optimisation_to_baseline(snapshot, optimisation_result):
     differences = {}
     for field in ("shortageCoverageQuantity", "quantityWeightedDistanceKm", "quantityWeightedTravelMinutes",
                   "eligibleStockRecovered", "expiryRiskQuantityRecovered"):
-        differences[field] = str(Decimal(str(optimised[field] or 0)) - Decimal(str(base[field] or 0)))
+        differences[field] = str((Decimal(str(optimised[field] or 0)) - Decimal(str(base[field] or 0))).quantize(
+            Decimal("0.001")))
     differences["estimatedTransportCost"] = (
-        str(Decimal(str(optimised["estimatedTransportCost"])) - Decimal(str(base["estimatedTransportCost"])))
+        str((Decimal(str(optimised["estimatedTransportCost"])) -
+             Decimal(str(base["estimatedTransportCost"]))).quantize(Decimal("0.0001")))
         if optimised["estimatedTransportCost"] is not None and base["estimatedTransportCost"] is not None else None
     )
     differences["destinationCoverageJainIndex"] = (

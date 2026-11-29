@@ -61,7 +61,7 @@ class RouteEstimate(UUIDTimestampedModel):
         ordering = ("origin", "destination", "-valid_from", "-created_at")
         indexes = [models.Index(fields=("origin", "destination", "commodity", "valid_from", "valid_to"))]
         constraints = [
-            models.CheckConstraint(condition=~Q(origin=models.F("destination")),
+            models.CheckConstraint(condition=~Q(origin_id=models.F("destination_id")),
                                    name="route_origin_differs_destination"),
             models.CheckConstraint(condition=Q(distance_km__gte=0), name="route_distance_nonnegative"),
             models.CheckConstraint(condition=Q(transport_capacity__gt=0), name="route_capacity_positive"),

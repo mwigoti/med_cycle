@@ -31,9 +31,11 @@ def descendant_area_ids(area_id):
 
 
 def effective_transfer_policy(country_id, commodity_id):
-    return (CountryTransferPolicy.objects.filter(country_id=country_id, commodity_id=commodity_id,
+    return (CountryTransferPolicy.objects.select_for_update(of=("self",)).filter(
+                country_id=country_id, commodity_id=commodity_id,
                                                  is_active=True).first()
-            or CountryTransferPolicy.objects.filter(country_id=country_id, commodity__isnull=True,
+            or CountryTransferPolicy.objects.select_for_update(of=("self",)).filter(
+                                                    country_id=country_id, commodity__isnull=True,
                                                     is_active=True).first())
 
 
@@ -75,12 +77,14 @@ def _available_by_facility(facility_ids, commodity_id, as_of):
     return grouped
 
 
-def _effective_storage_requirement(commodity, as_of):
-    requirement = StorageRequirement.objects.filter(
-        commodity=commodity, is_active=True,
-    ).filter(Q(valid_from__isnull=True) | Q(valid_from__lte=as_of)).filter(
-        Q(valid_to__isnull=True) | Q(valid_to__gte=as_of)
-    ).order_by("-valid_from", "-created_at").first()
+def _effective_storage_requirement(commodity, as_of, batch_requirement=None):
+    requirement = batch_requirement if batch_requirement and batch_requirement.is_active else None
+    if requirement is None:
+        requirement = StorageRequirement.objects.filter(
+            commodity=commodity, is_active=True,
+        ).filter(Q(valid_from__isnull=True) | Q(valid_from__lte=as_of)).filter(
+            Q(valid_to__isnull=True) | Q(valid_to__gte=as_of)
+        ).order_by("-valid_from", "-created_at").first()
     if requirement:
         minimum = requirement.temperature_min_c if requirement.temperature_min_c is not None else commodity.temperature_min_c
         maximum = requirement.temperature_max_c if requirement.temperature_max_c is not None else commodity.temperature_max_c
@@ -106,7 +110,7 @@ def _effective_storage_requirement(commodity, as_of):
 def _destination_storage(facility_id, required, as_of):
     if required["storageType"] is None:
         return {"compatible": False, "capacity": Decimal("0"), "reason": "STORAGE_CONDITION_NOT_CLASSIFIED"}
-    rows = StorageCapacity.objects.filter(
+    rows = StorageCapacity.objects.select_for_update().filter(
         facility_id=facility_id, reporting_period__end_date__lte=as_of,
         storage_type=required["storageType"],
     ).select_related("reporting_period").order_by("-reporting_period__end_date")
@@ -135,7 +139,7 @@ def _destination_storage(facility_id, required, as_of):
 
 
 def _commitment_totals(facility_ids, commodity_id, as_of, horizon_end):
-    rows = InventoryCommitment.objects.filter(
+    rows = InventoryCommitment.objects.select_for_update(of=("self",)).filter(
         facility_id__in=facility_ids, commodity_id=commodity_id, status=InventoryCommitment.Status.ACTIVE,
     ).filter(Q(due_date__isnull=True) | Q(due_date__lte=horizon_end))
     inbound = defaultdict(lambda: Decimal("0"))
@@ -188,9 +192,7 @@ def _build_candidates(run):
     facility_map = {row.pk: row for row in facilities}
     facility_ids = list(facility_map)
     commodity = run.commodity
-    storage = _effective_storage_requirement(commodity, as_of)
-    storage["unit"] = commodity.unit_of_measure
-    batches = list(InventoryBatch.objects.select_for_update().filter(
+    batches = list(InventoryBatch.objects.select_for_update(of=("self",)).filter(
         facility_id__in=facility_ids, commodity=commodity, unit=commodity.unit_of_measure,
         storage_condition=InventoryBatch.StorageCondition.COMPLIANT,
     ).filter(Q(expiry_date__isnull=False) & Q(expiry_date__gte=as_of)).select_related(
@@ -232,19 +234,18 @@ def _build_candidates(run):
             eligible_batch_supply[batch.pk] = allocated
             remaining -= allocated
 
-    dest_storage = {facility_id: _destination_storage(facility_id, storage, as_of) for facility_id in facility_ids}
     stock_commodity_ids = defaultdict(set)
     for batch in InventoryBatch.objects.filter(facility_id__in=facility_ids).exclude(
         storage_condition=InventoryBatch.StorageCondition.COMPROMISED
     ).values_list("facility_id", "commodity_id"):
         stock_commodity_ids[batch[0]].add(batch[1])
-    routes = RouteEstimate.objects.select_for_update().filter(
+    routes = RouteEstimate.objects.select_for_update(of=("self",)).filter(
         origin_id__in=facility_ids, destination_id__in=facility_ids, commodity=commodity, is_active=True,
         valid_from__lte=as_of,
     ).filter(Q(valid_to__isnull=True) | Q(valid_to__gte=as_of)).select_related(
         "origin", "origin__country", "origin__administrative_area", "destination",
         "destination__administrative_area", "commodity", "provenance",
-    )
+    ).order_by("origin_id", "destination_id", "-valid_from", "-created_at")
     route_map = {}
     for route in routes:
         # Most recently effective estimate is used for each directed pair.
@@ -252,8 +253,6 @@ def _build_candidates(run):
     destination_facility_ids = [facility_id for facility_id in facility_ids if demand.get(facility_id, 0) > 0]
     candidates = []
     provenance_ids = set()
-    if policy:
-        provenance_ids.add(str(policy.pk))
     for source_id, stock_batches in batches_by_facility.items():
         source = facility_map[source_id]
         remaining_source = source_surplus.get(source_id, Decimal("0"))
@@ -268,10 +267,10 @@ def _build_candidates(run):
                     continue
                 destination = facility_map[destination_id]
                 route = route_map.get((source_id, destination_id))
-                if not route:
-                    continue  # no sourced route estimate means no feasible movement arc
                 days_until_expiry = (batch.expiry_date - as_of).days
-                destination_capacity = dest_storage[destination_id]
+                batch_storage = _effective_storage_requirement(commodity, as_of, batch.storage_requirement)
+                batch_storage["unit"] = commodity.unit_of_measure
+                destination_capacity = _destination_storage(destination_id, batch_storage, as_of)
                 compatible = not CommodityCompatibility.objects.filter(
                     commodity=commodity, is_compatible=False,
                     compatible_commodity_id__in=stock_commodity_ids[destination_id],
@@ -280,9 +279,9 @@ def _build_candidates(run):
                     commodity_id__in=stock_commodity_ids[destination_id],
                 ).exists()
                 storage_compatible = destination_capacity["compatible"]
-                cold_supported = (not storage["coldChain"] or
-                                  (route.supports_cold_chain and destination_capacity["compatible"]))
-                route_ok = (route.capacity_unit == commodity.unit_of_measure and route.transport_capacity > 0 and
+                cold_supported = (not batch_storage["coldChain"] or
+                                  bool(route and route.supports_cold_chain and destination_capacity["compatible"]))
+                route_ok = bool(route and route.capacity_unit == commodity.unit_of_measure and route.transport_capacity > 0 and
                             route.distance_km is not None and route.travel_time_minutes is not None)
                 country_allowed = bool(policy and policy.allow_in_country_transfers and
                                        source.country_id == destination.country_id == run.country_id and
@@ -301,6 +300,16 @@ def _build_candidates(run):
                     "reserved_stock_excluded": batch.available_quantity >= 0,
                     "commitments_respected": batch.available_quantity - outbound_batch[batch.pk] >= batch_surplus,
                 }
+                if not route:
+                    candidates.append({
+                        "candidateId": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{batch.pk}:{destination_id}:NO_ROUTE")),
+                        "sourceFacilityId": str(source_id), "sourceFacilityName": source.name,
+                        "destinationFacilityId": str(destination_id), "destinationFacilityName": destination.name,
+                        "batchId": str(batch.pk), "batchNumber": batch.lot_number,
+                        "eligibleQuantity": str(batch_surplus), "sourceSurplus": str(source_surplus[source_id]),
+                        "destinationDemand": str(demand[destination_id]), "constraints": constraints,
+                    })
+                    continue  # a missing sourced route fails transport/cold-chain evidence explicitly
                 if route.provenance_id:
                     provenance_ids.add(str(route.provenance_id))
                 candidates.append({
@@ -319,7 +328,6 @@ def _build_candidates(run):
                     "costPerUnit": str(route.transport_cost_per_unit) if route.transport_cost_per_unit is not None else None,
                     "currencyCode": route.currency_code or run.country.currency_code,
                     "daysUntilExpiry": days_until_expiry, "expiryRiskWindowDays": policy.expiry_risk_window_days if policy else 0,
-                    "storageAssessment": "COMPATIBLE" if storage_compatible else destination_capacity["reason"],
                     "storageAssessment": "COMPATIBLE" if storage_compatible else destination_capacity["reason"],
                     "coldChainAssessment": "SUPPORTED" if cold_supported else "NOT_SUPPORTED",
                     "travelTimeMethod": route.travel_time_method or route.method,
@@ -373,18 +381,20 @@ def run_optimisation(run_id):
         run.error_code = ""
         run.error_message = ""
         run.save(update_fields=("status", "error_code", "error_message", "updated_at"))
-    snapshot = _build_candidates(run)
-    # Save the immutable input snapshot before solving so any retry uses identical inputs.
-    run.input_snapshot = snapshot
-    run.assumptions = {**run.assumptions, **snapshot["assumptions"]}
-    run.input_summary = {key: snapshot[key] for key in (
-        "facilityCount", "batchCount", "provenanceIds", "dataCutoff", "demandRateStatusByFacility",
-        "sourceSurplusByFacility",
-    )}
-    run.model_version = MODEL_VERSION
-    run.objective_method = OBJECTIVE_METHOD
-    run.save(update_fields=("input_snapshot", "assumptions", "input_summary", "model_version",
-                            "objective_method", "updated_at"))
+    with transaction.atomic():
+        run = OptimisationRun.objects.select_for_update().select_related("country", "commodity").get(pk=run_id)
+        snapshot = _build_candidates(run)
+        # Persist an immutable input snapshot before solving so any retry uses identical inputs.
+        run.input_snapshot = snapshot
+        run.assumptions = {**run.assumptions, **snapshot["assumptions"]}
+        run.input_summary = {key: snapshot[key] for key in (
+            "facilityCount", "batchCount", "provenanceIds", "dataCutoff", "demandRateStatusByFacility",
+            "sourceSurplusByFacility",
+        )}
+        run.model_version = MODEL_VERSION
+        run.objective_method = OBJECTIVE_METHOD
+        run.save(update_fields=("input_snapshot", "assumptions", "input_summary", "model_version",
+                                "objective_method", "updated_at"))
     result = solve_optimisation(snapshot)
     with transaction.atomic():
         run = OptimisationRun.objects.select_for_update().get(pk=run_id)
@@ -394,10 +404,21 @@ def run_optimisation(run_id):
         run.solver_status = result["solverStatus"]
         run.metrics = result["metrics"]
         run.warnings = result["warnings"]
+        run.input_summary["rejectedCandidates"] = result["rejectedCandidates"]
+        run.input_summary["eligibleCandidateCount"] = len([row for row in snapshot["candidates"]
+                                                            if all(row.get("constraints", {}).get(name) is True
+                                                                   for name in (
+                                                                       "source_surplus", "destination_unmet_requirement",
+                                                                       "commodity_compatibility", "batch_not_expired",
+                                                                       "minimum_shelf_life", "storage_compatible",
+                                                                       "cold_chain_supported", "transport_capacity",
+                                                                       "receiving_capacity", "country_transfer_permitted",
+                                                                       "reserved_stock_excluded", "commitments_respected",
+                                                                   ))])
         run.generated_at = timezone.now()
         run.completed_at = timezone.now()
         run.save(update_fields=("status", "solver_status", "metrics", "warnings", "generated_at", "completed_at",
-                                "updated_at"))
+                                "input_summary", "updated_at"))
     return run
 
 

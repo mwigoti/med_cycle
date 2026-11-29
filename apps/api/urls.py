@@ -33,6 +33,9 @@ from apps.capacity.api import (
 from apps.forecasting.api import ForecastRunCreateView, ForecastRunDetailView, DemandForecastListView
 from apps.prioritisation.api import (PriorityMapView, PriorityRankingsView, PriorityRunCreateView,
                                      PriorityRunDetailView, PriorityScoresView)
+from apps.optimisation.api import (OptimisationRunCreateView, OptimisationRunDetailView,
+                                   RecommendationCompareView, RecommendationDetailView,
+                                   RecommendationListView)
 from .views import api_root, current_user
 
 app_name = "api"
@@ -81,4 +84,10 @@ urlpatterns = [
     path("prioritisation/scores/", PriorityScoresView.as_view(), name="priority-scores"),
     path("prioritisation/rankings/", PriorityRankingsView.as_view(), name="priority-rankings"),
     path("prioritisation/map/", PriorityMapView.as_view(), name="priority-map"),
+    path("optimisation/runs/", OptimisationRunCreateView.as_view(), name="optimisation-run-create"),
+    path("optimisation/runs/<uuid:pk>/", OptimisationRunDetailView.as_view(), name="optimisation-run-detail"),
+    path("optimisation/recommendations/", RecommendationListView.as_view(), name="recommendation-list"),
+    path("optimisation/recommendations/<uuid:pk>/", RecommendationDetailView.as_view(), name="recommendation-detail"),
+    path("optimisation/recommendations/<uuid:pk>/compare/", RecommendationCompareView.as_view(),
+         name="recommendation-compare"),
 ]
