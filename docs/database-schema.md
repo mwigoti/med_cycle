@@ -76,11 +76,13 @@ Use a normalized provenance relation or an explicit provenance bridge for derive
 | `facility_reporting_state` | facility, reporting status, last reported/received timestamps, expected cadence, current source | Unique facility + source; staleness derived using config/cadence, not hardcoded in UI |
 | `facility_capacity_observation` | facility, observed time, capacity measures with unit, provenance | Append-only; no invented beds/occupancy; index facility + observed time |
 | `commodity` | UUID, stable internal code, canonical name, category, base unit code, product/clinical metadata fields as approved | Unique internal code; no country-specific source IDs here |
+| `commodity_compatibility` | UUID, commodity pair, compatible flag, handling explanation | Unique ordered pair; self compatibility is forbidden |
 | `country_commodity` | country, commodity, local display name/code, local units, conversion factor/version, regulatory/storage flags, active state, provenance | Unique country + commodity + source namespace + local code; conversions require explicit unit dimensions and review |
-| `storage_requirement` | country commodity, temperature range/unit, cold-chain flag, handling requirements, valid dates, source/provenance | Effective-dated and approved; no free-form string used for compatibility decisions |
-| `inventory_batch` | UUID, facility, country commodity, batch/lot ID, manufacture/expiry dates, storage requirement snapshot, received date, provenance | Country consistency; unique source batch key where source guarantees it; expiry required for products governed by expiry policy |
+| `storage_requirement` | commodity, temperature range/unit, cold-chain flag, handling requirements, valid dates, source/provenance | Effective-dated and approved; no free-form string used for compatibility decisions |
+| `inventory_policy` | country, optional commodity, expiry-risk days, critical/watch days-of-stock thresholds, provenance | Unique country + commodity/default policy; configuration is absent until approved |
+| `inventory_batch` | UUID, facility, commodity, lot ID, quantity received, on-hand/reserved balance, manufacture/expiry dates, storage condition, supplier reference, source/provenance | Unique `(facility, commodity, lot)`; checks on nonnegative quantities and reserved <= on-hand |
 | `inventory_snapshot` | UUID, batch, captured time, on-hand quantity, reserved quantity, unit, source, provenance | Check `on_hand >= 0`, `reserved >= 0`, `reserved <= on_hand`; index batch + captured time and facility/time through batch |
-| `inventory_movement` | UUID, batch, movement type, signed quantity, unit, occurred time, recorded time, reference type/UUID, reason, actor/source, idempotency key, provenance | Append-only; unique idempotency key per country/source; corrections are reversing movements, not destructive edits |
+| `inventory_movement` | UUID, batch, movement type, signed on-hand/reserved deltas, unit, occurred/recorded time, reference type/UUID, reason, actor/source, idempotency key, provenance | Append-only; unique idempotency key per batch; corrections are reversing movements, not destructive edits |
 | `consumption_observation` | UUID, facility, country commodity, interval start/end, quantity, unit, method, provenance | `end > start`; unique source-period key; index facility + commodity + interval |
 
 Stock balance is based on the latest accepted snapshot plus subsequent accepted movements. Available quantity is `on_hand - reserved`. Days of stock is derived only when a supported consumption rate exists; return `null` when consumption basis is missing or zero, and carry the calculation window/version. Status (`critical`, `watch`, `healthy`) is a derived signal using approved country/commodity thresholds and freshness, not a permanent facility attribute.
@@ -117,13 +119,32 @@ Only data owners can define whether surveillance aggregates are publishable at a
 | `impact_estimate` | UUID, country, run/transfer link nullable, metric code, estimate, unit, method/version, assumptions, provenance, period | Explicitly marked estimated/modelled; estimates and verified outcomes use separate record type/status |
 | `verified_impact` | UUID, confirmed transfer/action, metric, measured value/unit, observed time, verification actor, provenance | Only recorded from an approved source/evidence; never auto-promote estimates |
 
-## 8. Audit, retention and database safeguards
+## 8. Surveillance and facility capacity
+
+- `Disease` is a shared reportable-condition catalogue.
+- `SurveillanceSource` identifies national, facility, public, partner, model and synthetic inputs.
+- `ReportingPeriod` is country-bound, constrained to a non-reversed interval, and unique by country/type/dates.
+- `SurveillanceReport` stores report submission/review metadata with source and provenance.
+- `DiseaseSignal` links disease, country, optional administrative area, reporting period, source, provenance, and optional report. Clinical counts are nullable. Classification is separate from verification; modelled-risk signals cannot store observed counts. Country relationships are validated.
+- `FacilityCapacity` is unique per facility/period and holds nullable bed, staff, capability and cold-chain values with provenance.
+- `StorageCapacity` is unique by facility, period, storage type and unit. `FacilityServiceCapability` is unique by facility, period and service code.
+- Capacity observations must use a reporting period from the facility's country. Unknown values remain null. Database checks reject occupied/available quantities beyond reported totals; model validation also checks combined occupied plus available beds.
+
+## 9. Demand forecasting and expiry context
+
+- `forecast_run` stores country/facility/commodity scope, requester, requested/actual method, model version, async task status, input date range, generated/completed timestamps, input summary, quality warnings and generic failure details.
+- `forecast_point` stores one estimated demand quantity per target date and unit with optional uncertainty bounds; a run/date pair is unique. Insufficient inputs produce no fabricated forecast points.
+- `stockout_period` stores half-open date intervals and provenance used to exclude censored consumption from the baseline.
+- `population_context`, `supplier_lead_time` and `commodity_price_observation` are separately sourced, time-bounded context. Prices are only used when explicitly verified, quality-rated, unit/currency-matched, and sourced outside synthetic feeds.
+- The analytical calculations live in the framework-independent `engines/demand/` package. Django ORM reads/writes and Celery orchestration remain in `apps/forecasting` and inventory services.
+
+## 9. Audit, retention and database safeguards
 
 Create append-only `audit_event` rows with actor, action, object type/UUID, country scope, request/job IDs, before/after field allowlist, reason and timestamp. Do not copy secret values or source documents into audit JSON. Protect audit storage from application-role update/delete privileges where deployment design allows.
 
 Use database constraints for simple invariants (positive quantities, valid date ranges, unique source identities), service transactions for cross-row rules, and scheduled consistency jobs for derived balance checks. Consider time partitioning only after observed row volume and query patterns justify it. Use PostgreSQL row-level security as defense in depth only if connection pooling/session context is safely designed; application querysets must always enforce scope regardless.
 
-## 9. Migration and seed-data policy
+## 10. Migration and seed-data policy
 
 1. Install PostGIS and the Django GIS backend before first schema migration.
 2. Create a custom user model in the first migration.

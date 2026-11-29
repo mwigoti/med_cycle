@@ -28,7 +28,7 @@ The data module is intentionally isolated from the screens so typed service call
 
 ## Backend planning documents
 
-These documents specify a proposed modular-monolith backend. They do not indicate that a backend or live data integration has been implemented.
+These documents describe the modular-monolith backend and the current frontend integration contracts. Live operational data sources have not been configured.
 
 - [Architecture](docs/backend-architecture.md)
 - [Database schema](docs/database-schema.md)
@@ -36,10 +36,14 @@ These documents specify a proposed modular-monolith backend. They do not indicat
 - [Data dictionary](docs/data-dictionary.md)
 - [Security and permissions](docs/security-and-permissions.md)
 - [Implementation roadmap](docs/backend-implementation-roadmap.md)
+- [Inventory API integration](docs/inventory-api-integration.md)
+- [Generated API OpenAPI](docs/openapi-medcycle.yaml)
+- [Surveillance and capacity API integration](docs/surveillance-capacity-api-integration.md)
+- [Forecasting and expiry integration](docs/forecasting-and-expiry-integration.md)
 
 ## Backend foundation
 
-The Django backend is a modular monolith foundation. Domain resources, country data, imports, and analytical business logic are intentionally not implemented yet.
+The Django backend is a modular monolith with inventory, surveillance, facility capacity, and baseline demand forecasting domains. Live operational data imports and validated procurement decision models are not configured.
 
 ### Run with Docker Compose
 
@@ -60,7 +64,7 @@ Run the test suite in Compose:
 docker compose --profile test run --rm test
 ```
 
-The test database uses the PostGIS-enabled `template_postgis` database created by the PostgreSQL init script. For a non-container local Python environment, install `requirements/dev.txt`, ensure PostGIS and Redis are running, copy `.env.example` to `.env`, change `DATABASE_URL` and `REDIS_URL` to `127.0.0.1` host addresses (for example `postgis://medcycle:password@127.0.0.1:55432/medcycle` and `redis://127.0.0.1:6380/0` when using the Compose-published ports), set `DJANGO_SETTINGS_MODULE=config.settings.development`, then run `python manage.py migrate` and `pytest`.
+The test database uses the PostGIS-enabled `template_postgis` database created by the PostgreSQL init script. For a non-container local Python environment, install `requirements/dev.txt`, ensure native PostgreSQL with PostGIS and Redis are running, copy `.env.example` to `.env`, and set `DATABASE_URL`, `REDIS_URL`, and `CELERY_RESULT_BACKEND` to those local service ports. Then run `python manage.py migrate`, `python manage.py runserver`, and `pytest`. For example, this workspace’s temporary local services use `postgis://medcycle:localdev@127.0.0.1:55433/medcycle` and `redis://127.0.0.1:6380/0`.
 
 ### Settings modules and dependency sets
 

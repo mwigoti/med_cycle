@@ -7,7 +7,19 @@ from rest_framework.views import exception_handler as drf_exception_handler
 logger = logging.getLogger(__name__)
 
 
+class StockConflict(Exception):
+    """An inventory write conflicts with the current locked stock balance."""
+
+
+class StockInputError(Exception):
+    """An inventory movement request is inconsistent with its movement type."""
+
+
 def _error_code(status_code: int, exc) -> str:
+    if isinstance(exc, StockConflict):
+        return "stock_conflict"
+    if isinstance(exc, StockInputError):
+        return "validation_error"
     if status_code == status.HTTP_401_UNAUTHORIZED:
         return "authentication_required"
     if status_code == status.HTTP_403_FORBIDDEN:
@@ -23,6 +35,24 @@ def _error_code(status_code: int, exc) -> str:
 
 def api_exception_handler(exc, context):
     """Normalize handled DRF errors without exposing internals."""
+    if isinstance(exc, StockConflict):
+        from rest_framework.response import Response
+
+        request = context.get("request")
+        return Response(
+            {"error": {"code": "stock_conflict", "message": str(exc), "details": None,
+                        "requestId": getattr(request, "request_id", None)}},
+            status=409,
+        )
+    if isinstance(exc, StockInputError):
+        from rest_framework.response import Response
+
+        request = context.get("request")
+        return Response(
+            {"error": {"code": "validation_error", "message": str(exc), "details": None,
+                        "requestId": getattr(request, "request_id", None)}},
+            status=400,
+        )
     response = drf_exception_handler(exc, context)
     if response is None:
         return None

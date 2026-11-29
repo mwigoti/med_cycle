@@ -1,11 +1,11 @@
 # MedCycle backend architecture
 
-**Status:** integration specification; no backend has been implemented.  
+**Status:** architecture specification; the project foundation, inventory, surveillance, facility capacity, baseline forecasting and expiry-risk slices are implemented. Other domains and live integrations remain planned.
 **Decision:** modular monolith built with Django 5.2 LTS, Django REST Framework, PostgreSQL/PostGIS, GeoDjango, Celery/Redis, JWT, and `drf-spectacular`. Analytical engines are separate Python packages within the repository and execute through application services or Celery workers.
 
 ## 1. Scope and constraints
 
-The backend serves the existing React frontend at `src/App.tsx`, `src/data.ts`, and `src/MapView.tsx`, while establishing an API-ready domain model for the larger MedCycle brief. The repository currently has no Django project, migrations, API services, mock API handlers, authentication flow, or server-side persisted records. `API_CONTRACT.md` is a frontend-era sketch, not an implemented contract; this specification supersedes it.
+The backend serves the existing React frontend at `src/App.tsx`, `src/data.ts`, and `src/MapView.tsx`. The repository now contains the Django project, migrations, scoped API services and domain slices described in the integration documents. Live data imports, validated forecasting models and operational transfer workflows remain unconfigured. `API_CONTRACT.md` is a frontend-era sketch; the versioned OpenAPI document is generated from implemented routes.
 
 Backend records must not be seeded from the frontend's sample records as though they were operational observations. Every incoming or derived record must retain provenance, data freshness, and quality context. The API must never claim a transfer was completed merely because an optimisation returned a candidate.
 

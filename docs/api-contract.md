@@ -1,6 +1,6 @@
 # MedCycle API contract
 
-**Status:** proposed, not implemented. The examples below are schema examples only; UUIDs use reserved documentation placeholders and values are not real inventory, surveillance or facility records.
+**Status:** partially implemented. The foundation, inventory, surveillance, capacity, demand forecasting and expiry-risk routes are implemented. Other routes below remain proposals; UUIDs in examples are schema placeholders, not live records.
 
 ## 1. Conventions
 
@@ -79,13 +79,20 @@ GeoJSON coordinates follow RFC 7946 `[longitude, latitude]` order. Set `geometry
 
 ## 5. Dashboard, inventory, expiry and signals
 
+Implemented surveillance/capacity contracts are documented in [surveillance-capacity-api-integration.md](surveillance-capacity-api-integration.md). Forecast submission/status/demand contracts and expiry-intelligence semantics are in [forecasting-and-expiry-integration.md](forecasting-and-expiry-integration.md). The baseline captures contextual inputs but does not apply unvalidated demand multipliers; proposed dashboard/map routes below are not all implemented.
+
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/v1/dashboard/overview/` | KPI aggregates, priority counts and freshness for country/area/period |
 | `GET /api/v1/dashboard/trends/` | Time series for requested metric codes and interval |
 | `GET /api/v1/inventory/batches/` | Batch search by country, area, facility, commodity, stock status, expiry range and as-of time |
 | `GET /api/v1/inventory/summary/` | Quantity/status aggregates grouped by commodity, facility or admin area |
-| `GET /api/v1/expiry-risk/` | Batches crossing configured expiry-risk windows; estimated value only if an approved price source exists |
+| `GET /api/v1/inventory/by-commodity-area/` | Balances grouped by commodity and administrative area |
+| `GET /api/v1/inventory/movements/` | Scoped append-only movement history |
+| `POST /api/v1/inventory/movements/record/` | Transactionally record a stock change with idempotency |
+| `POST /api/v1/inventory/fefo-issues/` | Atomically issue eligible lots in first-expiry-first-out order |
+| `GET /api/v1/inventory/expiry-risk/` | Batches crossing configured expiry-risk windows; estimated value only if an approved price source exists |
+| `GET /api/v1/inventory/stock-status/` | Current derived per-batch stock status |
 | `GET /api/v1/signals/surveillance/` | Disease surveillance records, verification state and aggregation level |
 | `GET /api/v1/signals/context/` | Separate flood/climate/accessibility indicators, never implicitly an outbreak confirmation |
 
@@ -226,3 +233,9 @@ Publish `GET /api/schema/` as the OpenAPI JSON document and Swagger/Redoc only i
 ## 11. Explicit exclusions
 
 This contract does not claim any live facility registry, inventory, outbreak, population, flood, road or surveillance integration. It does not promise autonomous transfers, patient-level data or a validated GHRPI/forecasting model. Enable each data domain only after its source, rights, owner, quality rules and refresh behavior are agreed.
+
+## 12. GHRPI prioritisation API (initial implementation)
+
+The implemented prioritisation routes are `POST /api/v1/prioritisation/runs/`, `GET /api/v1/prioritisation/runs/{id}/`, `GET /api/v1/prioritisation/scores/`, `GET /api/v1/prioritisation/rankings/` and `GET /api/v1/prioritisation/map/`. Runs are asynchronous and return `PENDING`, `RUNNING`, `COMPLETED` or `FAILED`. Score and ranking collections accept `countryCode`, `commodityId`, `administrativeAreaId`, `periodId` and `runId`. Historical rankings accept `compareToRunId` alongside one `runId`.
+
+The model version, provisional weights, indicator contributions, missing reasons, data completeness and separate confidence accompany each score. Default weights are not approved for operational decisions. Read/write role grants and country/area scoping are enforced server-side. See [GHRPI methodology and payload examples](ghrpi-prioritisation.md) and the generated [OpenAPI schema](openapi-medcycle.yaml).

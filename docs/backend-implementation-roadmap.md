@@ -94,6 +94,8 @@
 
 ## Phase 7 — Forecasting and prioritisation engines
 
+**Implemented slice:** asynchronous `ForecastRun`/`ForecastPoint`, a framework-independent moving-average engine with conservative two-cycle monthly seasonality, stockout-period exclusion/warnings, scoped forecast APIs, and expiry intelligence with reliable-price gating. This baseline is not a validated demand model; see [forecasting-and-expiry-integration.md](forecasting-and-expiry-integration.md).
+
 **Outputs**
 
 - Implement Celery-backed ForecastRun/Point and PriorityRun/Score lifecycle, immutable inputs, job polling/cancellation, data cutoff and algorithm version.

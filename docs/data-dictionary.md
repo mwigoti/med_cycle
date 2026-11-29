@@ -90,6 +90,8 @@ Shared status values where applicable: `critical`, `watch`, `healthy`, `unknown`
 
 `inventoryRows` currently has no UUID, `countryCode`, batch ID, batch number, units, reservations, source, observation time or provenance. It is Kenya-flavored static data reused when Nigeria is selected. The new API must not preserve that coupling.
 
+The implemented inventory response and error contract are in [inventory-api-integration.md](inventory-api-integration.md). `stockStatus` is one of `EXPIRED`, `COMPROMISED`, `OUT_OF_STOCK`, `EXPIRING`, `UNKNOWN`, `CRITICAL`, `WATCH`, or `HEALTHY`. `expiryStatus` is `EXPIRED`, `EXPIRING`, `IN_DATE`, or `UNKNOWN`. `consumptionDataStatus` is `MISSING`, `ZERO`, or `AVAILABLE`; it stays separate from `daysOfStock: null`.
+
 ## 6. Dashboard metrics and time series
 
 | API metric code | Current UI label | Value definition required from backend |
@@ -105,6 +107,36 @@ Shared status values where applicable: `critical`, `watch`, `healthy`, `unknown`
 KPI payloads require `value`, `unit`, `denominator` (when meaningful), `period`, `asOf`, `change` only when a comparable prior period exists, and provenance/quality. Current values `248`, `316`, `18`, `24`, `8.4M`, `32`, `2,480` and trend points are hardcoded UI demonstration values and must not be treated as facts or initial backend seed values. `trendData.week` currently omits year and precise period boundaries; replace with `bucketStart`, `bucketEnd`, metric code and unit.
 
 ## 7. Signals and analysis outputs
+
+### Surveillance and capacity entities
+
+| Entity | Important fields | Semantics |
+| --- | --- | --- |
+| `Disease` | `code`, `name`, `isActive` | Stable disease catalogue entry; not a case count. |
+| `SurveillanceSource` | `sourceType`, `countryCode`, organization/reference | Identifies the reporter/model separately from data provenance; synthetic sources are explicit. |
+| `ReportingPeriod` | `countryCode`, `periodType`, `startDate`, `endDate`, label | Country-specific closed interval shared by signals and capacity. |
+| `SurveillanceReport` | country/area, period, source, provenance, status, external ID | Report envelope and review state. |
+| `DiseaseSignal` | disease, country/area, period, nullable cases/hospitalisations/deaths, classification, verification, confidence/quality, provenance | `null` means missing/unreported; `0` means explicitly observed zero. Modelled-risk records cannot contain observed counts. |
+| `FacilityCapacity` | facility/period, beds, staff, critical-care/lab capability, cold-chain capacity, provenance | Measures and capabilities may be unknown (`null`). Available beds are not inferred. |
+| `StorageCapacity` | facility/period, type, capacity/occupied quantity, unit, temperature, provenance | Values are time-specific and unit-specific; no implicit unit conversion. |
+| `FacilityServiceCapability` | facility/period, code/name, nullable availability/capacity, provenance | Null availability means unreported; false means explicitly unavailable. |
+
+Signal classifications are `REPORTED`, `VERIFIED`, `UNDER_REVIEW`, `REJECTED`, and `MODELLED_RISK`. Verification status is a separate state. Rejected and modelled-risk records do not contribute to reported-case trends or geographic case totals. Administrative-area summaries return identifiers and labels; polygon geometry requires a separately sourced boundary dataset.
+
+### Forecasting and expiry
+
+| Entity/field | Type | Semantics |
+| --- | --- | --- |
+| `forecastRun.status` | enum | `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`; asynchronous task lifecycle, not model quality. |
+| `forecastRun.method/modelVersion` | string | Method actually used and immutable calculation version; may be `NONE` if no defensible forecast can be produced. |
+| `forecastRun.inputStartDate/inputEndDate` | ISO date/null | Period of usable historical consumption included, after stockout/invalid interval exclusions. |
+| `forecastRun.qualityWarnings[]` | codes | Explicit stockout censoring, insufficient history, unsupported intervals or unapplied contextual inputs. |
+| `forecastPoint.forecastQuantity` | decimal string/null + unit | Estimated future demand; separate from observed consumption. Null points are not emitted when the run has insufficient usable history. |
+| `forecastPoint.lowerBound/upperBound` | decimal string/null | Normal-approximation interval only when the minimum history threshold is met; not guaranteed calibrated. |
+| `expiryRisk.availableQuantityAtRisk` | decimal string + unit | On-hand less reserved quantity; reserved stock is never presented as surplus. |
+| `expiryRisk.estimatedDemandBeforeExpiry` | decimal string/null | Historical non-stockout daily rate multiplied by remaining days; null if evidence is insufficient. |
+| `expiryRisk.estimatedValueAtRisk` | decimal string + currency/null | Gross available quantity at risk times a current verified, unit/currency-matched, non-synthetic price. |
+| `expiryRisk.redistributionEligibility` | enum | `POTENTIAL_REVIEW`, `NOT_INDICATED`, `UNKNOWN`, `NOT_ELIGIBLE`; never an automatic recommendation. |
 
 | Entity/field | Type | Meaning / invariant |
 | --- | --- | --- |

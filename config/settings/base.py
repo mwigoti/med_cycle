@@ -4,7 +4,7 @@ from pathlib import Path
 
 import environ
 
-BASE_DIR = Path(__file__).resolve().parents[3]
+BASE_DIR = Path(__file__).resolve().parents[2]
 env = environ.Env()
 env_file = BASE_DIR / ".env"
 if env_file.exists():
@@ -23,6 +23,14 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.gis",
     "apps.identity.apps.IdentityConfig",
+    "apps.geography.apps.GeographyConfig",
+    "apps.facilities.apps.FacilitiesConfig",
+    "apps.provenance.apps.ProvenanceConfig",
+    "apps.inventory.apps.InventoryConfig",
+    "apps.surveillance.apps.SurveillanceConfig",
+    "apps.capacity.apps.CapacityConfig",
+    "apps.forecasting.apps.ForecastingConfig",
+    "apps.prioritisation.apps.PrioritisationConfig",
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "django_filters",
@@ -95,7 +103,7 @@ REST_FRAMEWORK = {
     "DEFAULT_VERSIONING_CLASS": "rest_framework.versioning.NamespaceVersioning",
     "DEFAULT_VERSION": "v1",
     "ALLOWED_VERSIONS": ["v1"],
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "DEFAULT_PAGINATION_CLASS": "apps.api.pagination.ApiPagination",
     "PAGE_SIZE": 50,
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
@@ -117,7 +125,7 @@ SIMPLE_JWT = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "MedCycle API",
-    "DESCRIPTION": "Foundational API. Domain endpoints will be added in later implementation phases.",
+    "DESCRIPTION": "MedCycle modular-monolith API for inventory, surveillance, capacity, forecasting and analytical operations.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,

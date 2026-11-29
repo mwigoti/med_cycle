@@ -1,0 +1,3826 @@
+openapi: 3.0.3
+info:
+  title: MedCycle API
+  version: 1.0.0
+  description: MedCycle modular-monolith API for inventory, surveillance, capacity,
+    forecasting and analytical operations.
+paths:
+  /api/v1/:
+    get:
+      operationId: v1_retrieve
+      description: Small versioned discovery response; no domain data is exposed here.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiRoot'
+          description: ''
+  /api/v1/auth/me/:
+    get:
+      operationId: v1_auth_me_retrieve
+      description: Return the authenticated identity without organization/domain data.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUser'
+          description: ''
+  /api/v1/auth/token/:
+    post:
+      operationId: v1_auth_token_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainPair'
+          description: ''
+  /api/v1/auth/token/blacklist/:
+    post:
+      operationId: v1_auth_token_blacklist_create
+      description: |-
+        Takes a token and blacklists it. Must be used with the
+        `rest_framework_simplejwt.token_blacklist` app installed.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenBlacklistRequest'
+        required: true
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/token/refresh/:
+    post:
+      operationId: v1_auth_token_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/v1/commodities/:
+    get:
+      operationId: v1_commodities_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCommodityList'
+          description: ''
+  /api/v1/facilities/{facility_id}/inventory/:
+    get:
+      operationId: v1_facilities_inventory_list
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+        description: Administrative area UUID; includes descendants.
+      - in: query
+        name: batchStatus
+        schema:
+          type: string
+          enum:
+          - COMPROMISED
+          - CRITICAL
+          - EXPIRED
+          - EXPIRING
+          - HEALTHY
+          - OUT_OF_STOCK
+          - UNKNOWN
+          - WATCH
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+        description: Commodity UUID.
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+        description: Narrow to an authorized country code.
+      - in: query
+        name: expiryFrom
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD lower bound.
+      - in: query
+        name: expiryPeriodDays
+        schema:
+          type: integer
+        description: Expiry window in days from 0 through 3650.
+      - in: query
+        name: expiryTo
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD upper bound.
+      - in: query
+        name: facilityId
+        schema:
+          type: string
+        description: Facility UUID.
+      - in: path
+        name: facility_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: inventoryCondition
+        schema:
+          type: string
+          enum:
+          - COMPLIANT
+          - COMPROMISED
+          - UNKNOWN
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInventoryBatchList'
+          description: ''
+  /api/v1/facilities/{facility_id}/inventory/{id}/:
+    get:
+      operationId: v1_facilities_inventory_retrieve
+      parameters:
+      - in: path
+        name: facility_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBatch'
+          description: ''
+  /api/v1/facilities/capacity/:
+    get:
+      operationId: v1_facilities_capacity_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFacilityCapacityList'
+          description: ''
+  /api/v1/facilities/capacity/summary/:
+    get:
+      operationId: v1_facilities_capacity_summary_retrieve
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - in: query
+        name: facilityId
+        schema:
+          type: string
+      - in: query
+        name: reportingPeriodId
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFacilityReadiness'
+          description: ''
+  /api/v1/facilities/readiness/:
+    get:
+      operationId: v1_facilities_readiness_retrieve
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - in: query
+        name: facilityId
+        schema:
+          type: string
+      - in: query
+        name: reportingPeriodId
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityReadinessResponse'
+          description: ''
+  /api/v1/facilities/service-capabilities/:
+    get:
+      operationId: v1_facilities_service_capabilities_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFacilityServiceCapabilityList'
+          description: ''
+  /api/v1/facilities/storage-capacity/:
+    get:
+      operationId: v1_facilities_storage_capacity_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStorageCapacityList'
+          description: ''
+  /api/v1/forecasting/demand/:
+    get:
+      operationId: v1_forecasting_demand_list
+      parameters:
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - in: query
+        name: facilityId
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: runId
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: targetFrom
+        schema:
+          type: string
+        description: Inclusive target date YYYY-MM-DD.
+      - in: query
+        name: targetTo
+        schema:
+          type: string
+        description: Inclusive target date YYYY-MM-DD.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedForecastPointList'
+          description: ''
+  /api/v1/forecasting/runs/:
+    post:
+      operationId: v1_forecasting_runs_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForecastCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastRun'
+          description: ''
+  /api/v1/forecasting/runs/{id}/:
+    get:
+      operationId: v1_forecasting_runs_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastRun'
+          description: ''
+  /api/v1/inventory/batches/:
+    get:
+      operationId: v1_inventory_batches_list
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+        description: Administrative area UUID; includes descendants.
+      - in: query
+        name: batchStatus
+        schema:
+          type: string
+          enum:
+          - COMPROMISED
+          - CRITICAL
+          - EXPIRED
+          - EXPIRING
+          - HEALTHY
+          - OUT_OF_STOCK
+          - UNKNOWN
+          - WATCH
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+        description: Commodity UUID.
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+        description: Narrow to an authorized country code.
+      - in: query
+        name: expiryFrom
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD lower bound.
+      - in: query
+        name: expiryPeriodDays
+        schema:
+          type: integer
+        description: Expiry window in days from 0 through 3650.
+      - in: query
+        name: expiryTo
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD upper bound.
+      - in: query
+        name: facilityId
+        schema:
+          type: string
+        description: Facility UUID.
+      - in: query
+        name: inventoryCondition
+        schema:
+          type: string
+          enum:
+          - COMPLIANT
+          - COMPROMISED
+          - UNKNOWN
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInventoryBatchList'
+          description: ''
+  /api/v1/inventory/batches/{id}/:
+    get:
+      operationId: v1_inventory_batches_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBatch'
+          description: ''
+  /api/v1/inventory/by-commodity-area/:
+    get:
+      operationId: v1_inventory_by_commodity_area_retrieve
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+        description: Administrative area UUID; includes descendants.
+      - in: query
+        name: batchStatus
+        schema:
+          type: string
+          enum:
+          - COMPROMISED
+          - CRITICAL
+          - EXPIRED
+          - EXPIRING
+          - HEALTHY
+          - OUT_OF_STOCK
+          - UNKNOWN
+          - WATCH
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+        description: Commodity UUID.
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+        description: Narrow to an authorized country code.
+      - in: query
+        name: expiryFrom
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD lower bound.
+      - in: query
+        name: expiryPeriodDays
+        schema:
+          type: integer
+        description: Expiry window in days from 0 through 3650.
+      - in: query
+        name: expiryTo
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD upper bound.
+      - in: query
+        name: facilityId
+        schema:
+          type: string
+        description: Facility UUID.
+      - in: query
+        name: inventoryCondition
+        schema:
+          type: string
+          enum:
+          - COMPLIANT
+          - COMPROMISED
+          - UNKNOWN
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryAreaSummaryResponse'
+          description: ''
+  /api/v1/inventory/expiry-risk/:
+    get:
+      operationId: v1_inventory_expiry_risk_retrieve
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+        description: Administrative area UUID; includes descendants.
+      - in: query
+        name: batchStatus
+        schema:
+          type: string
+          enum:
+          - COMPROMISED
+          - CRITICAL
+          - EXPIRED
+          - EXPIRING
+          - HEALTHY
+          - OUT_OF_STOCK
+          - UNKNOWN
+          - WATCH
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+        description: Commodity UUID.
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+        description: Narrow to an authorized country code.
+      - in: query
+        name: expiryFrom
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD lower bound.
+      - in: query
+        name: expiryPeriodDays
+        schema:
+          type: integer
+        description: Expiry window in days from 0 through 3650.
+      - in: query
+        name: expiryTo
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD upper bound.
+      - in: query
+        name: facilityId
+        schema:
+          type: string
+        description: Facility UUID.
+      - in: query
+        name: inventoryCondition
+        schema:
+          type: string
+          enum:
+          - COMPLIANT
+          - COMPROMISED
+          - UNKNOWN
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExpiryRisk'
+          description: ''
+  /api/v1/inventory/fefo-issues/:
+    post:
+      operationId: v1_inventory_fefo_issues_create
+      description: Atomically issue across eligible lots in FEFO order.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FefoIssueCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StockMovement'
+          description: ''
+  /api/v1/inventory/movements/:
+    get:
+      operationId: v1_inventory_movements_list
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+        description: Administrative area UUID; includes descendants.
+      - in: query
+        name: batchId
+        schema:
+          type: string
+      - in: query
+        name: batchStatus
+        schema:
+          type: string
+          enum:
+          - COMPROMISED
+          - CRITICAL
+          - EXPIRED
+          - EXPIRING
+          - HEALTHY
+          - OUT_OF_STOCK
+          - UNKNOWN
+          - WATCH
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+        description: Commodity UUID.
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+        description: Narrow to an authorized country code.
+      - in: query
+        name: expiryFrom
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD lower bound.
+      - in: query
+        name: expiryPeriodDays
+        schema:
+          type: integer
+        description: Expiry window in days from 0 through 3650.
+      - in: query
+        name: expiryTo
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD upper bound.
+      - in: query
+        name: facilityId
+        schema:
+          type: string
+        description: Facility UUID.
+      - in: query
+        name: inventoryCondition
+        schema:
+          type: string
+          enum:
+          - COMPLIANT
+          - COMPROMISED
+          - UNKNOWN
+      - in: query
+        name: movementType
+        schema:
+          type: string
+          enum:
+          - ADJUSTMENT
+          - ISSUE
+          - RECEIPT
+          - RELEASE
+          - RESERVATION
+          - TRANSFER_IN
+          - TRANSFER_OUT
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockMovementList'
+          description: ''
+  /api/v1/inventory/movements/record/:
+    post:
+      operationId: v1_inventory_movements_record_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockMovementCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockMovement'
+          description: ''
+  /api/v1/inventory/stock-status/:
+    get:
+      operationId: v1_inventory_stock_status_list
+      description: Current derived status for batches in the requested scope.
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+        description: Administrative area UUID; includes descendants.
+      - in: query
+        name: batchStatus
+        schema:
+          type: string
+          enum:
+          - COMPROMISED
+          - CRITICAL
+          - EXPIRED
+          - EXPIRING
+          - HEALTHY
+          - OUT_OF_STOCK
+          - UNKNOWN
+          - WATCH
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+        description: Commodity UUID.
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+        description: Narrow to an authorized country code.
+      - in: query
+        name: expiryFrom
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD lower bound.
+      - in: query
+        name: expiryPeriodDays
+        schema:
+          type: integer
+        description: Expiry window in days from 0 through 3650.
+      - in: query
+        name: expiryTo
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD upper bound.
+      - in: query
+        name: facilityId
+        schema:
+          type: string
+        description: Facility UUID.
+      - in: query
+        name: inventoryCondition
+        schema:
+          type: string
+          enum:
+          - COMPLIANT
+          - COMPROMISED
+          - UNKNOWN
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInventoryBatchList'
+          description: ''
+  /api/v1/inventory/summary/:
+    get:
+      operationId: v1_inventory_summary_retrieve
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+        description: Administrative area UUID; includes descendants.
+      - in: query
+        name: batchStatus
+        schema:
+          type: string
+          enum:
+          - COMPROMISED
+          - CRITICAL
+          - EXPIRED
+          - EXPIRING
+          - HEALTHY
+          - OUT_OF_STOCK
+          - UNKNOWN
+          - WATCH
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+        description: Commodity UUID.
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+        description: Narrow to an authorized country code.
+      - in: query
+        name: expiryFrom
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD lower bound.
+      - in: query
+        name: expiryPeriodDays
+        schema:
+          type: integer
+        description: Expiry window in days from 0 through 3650.
+      - in: query
+        name: expiryTo
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD upper bound.
+      - in: query
+        name: facilityId
+        schema:
+          type: string
+        description: Facility UUID.
+      - in: query
+        name: groupBy
+        schema:
+          type: string
+          enum:
+          - adminArea
+          - commodity
+          - facility
+      - in: query
+        name: inventoryCondition
+        schema:
+          type: string
+          enum:
+          - COMPLIANT
+          - COMPROMISED
+          - UNKNOWN
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventorySummaryResponse'
+          description: ''
+  /api/v1/prioritisation/map/:
+    get:
+      operationId: v1_prioritisation_map_list
+      parameters:
+      - in: query
+        name: administrativeAreaId
+        schema:
+          type: string
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: periodId
+        schema:
+          type: string
+      - in: query
+        name: runId
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPriorityScoreList'
+          description: ''
+  /api/v1/prioritisation/rankings/:
+    get:
+      operationId: v1_prioritisation_rankings_list
+      parameters:
+      - in: query
+        name: administrativeAreaId
+        schema:
+          type: string
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: periodId
+        schema:
+          type: string
+      - in: query
+        name: runId
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPriorityScoreList'
+          description: ''
+  /api/v1/prioritisation/runs/:
+    post:
+      operationId: v1_prioritisation_runs_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriorityRunCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriorityRun'
+          description: ''
+  /api/v1/prioritisation/runs/{id}/:
+    get:
+      operationId: v1_prioritisation_runs_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriorityRun'
+          description: ''
+  /api/v1/prioritisation/scores/:
+    get:
+      operationId: v1_prioritisation_scores_list
+      parameters:
+      - in: query
+        name: administrativeAreaId
+        schema:
+          type: string
+      - in: query
+        name: commodityId
+        schema:
+          type: string
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: periodId
+        schema:
+          type: string
+      - in: query
+        name: runId
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPriorityScoreList'
+          description: ''
+  /api/v1/surveillance/diseases/:
+    get:
+      operationId: v1_surveillance_diseases_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDiseaseList'
+          description: ''
+  /api/v1/surveillance/diseases/{disease_id}/trends/:
+    get:
+      operationId: v1_surveillance_diseases_trends_retrieve
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+      - in: query
+        name: classification
+        schema:
+          type: string
+          enum:
+          - MODELLED_RISK
+          - REJECTED
+          - REPORTED
+          - UNDER_REVIEW
+          - VERIFIED
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - in: query
+        name: diseaseId
+        schema:
+          type: string
+      - in: path
+        name: disease_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: endDate
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD period overlap.
+      - in: query
+        name: reportingPeriodId
+        schema:
+          type: string
+      - in: query
+        name: reportingStatus
+        schema:
+          type: string
+          enum:
+          - COMPLETE
+          - PARTIAL
+          - UNKNOWN
+          - ZERO_REPORT
+      - in: query
+        name: startDate
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD period overlap.
+      - in: query
+        name: verificationStatus
+        schema:
+          type: string
+          enum:
+          - NOT_ASSESSED
+          - PENDING
+          - REJECTED
+          - VERIFIED
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiseaseTrendResponse'
+          description: ''
+  /api/v1/surveillance/geographic-summary/:
+    get:
+      operationId: v1_surveillance_geographic_summary_retrieve
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+      - in: query
+        name: classification
+        schema:
+          type: string
+          enum:
+          - MODELLED_RISK
+          - REJECTED
+          - REPORTED
+          - UNDER_REVIEW
+          - VERIFIED
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - in: query
+        name: diseaseId
+        schema:
+          type: string
+      - in: query
+        name: endDate
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD period overlap.
+      - in: query
+        name: reportingPeriodId
+        schema:
+          type: string
+      - in: query
+        name: reportingStatus
+        schema:
+          type: string
+          enum:
+          - COMPLETE
+          - PARTIAL
+          - UNKNOWN
+          - ZERO_REPORT
+      - in: query
+        name: startDate
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD period overlap.
+      - in: query
+        name: verificationStatus
+        schema:
+          type: string
+          enum:
+          - NOT_ASSESSED
+          - PENDING
+          - REJECTED
+          - VERIFIED
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedGeographicSummary'
+          description: ''
+  /api/v1/surveillance/reporting-coverage/:
+    get:
+      operationId: v1_surveillance_reporting_coverage_retrieve
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+      - in: query
+        name: classification
+        schema:
+          type: string
+          enum:
+          - MODELLED_RISK
+          - REJECTED
+          - REPORTED
+          - UNDER_REVIEW
+          - VERIFIED
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - in: query
+        name: diseaseId
+        schema:
+          type: string
+      - in: query
+        name: endDate
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD period overlap.
+      - in: query
+        name: reportingPeriodId
+        schema:
+          type: string
+      - in: query
+        name: reportingStatus
+        schema:
+          type: string
+          enum:
+          - COMPLETE
+          - PARTIAL
+          - UNKNOWN
+          - ZERO_REPORT
+      - in: query
+        name: startDate
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD period overlap.
+      - in: query
+        name: verificationStatus
+        schema:
+          type: string
+          enum:
+          - NOT_ASSESSED
+          - PENDING
+          - REJECTED
+          - VERIFIED
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportingCoverageResponse'
+          description: ''
+  /api/v1/surveillance/signals/:
+    get:
+      operationId: v1_surveillance_signals_list
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+      - in: query
+        name: classification
+        schema:
+          type: string
+          enum:
+          - MODELLED_RISK
+          - REJECTED
+          - REPORTED
+          - UNDER_REVIEW
+          - VERIFIED
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - in: query
+        name: diseaseId
+        schema:
+          type: string
+      - in: query
+        name: endDate
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD period overlap.
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: reportingPeriodId
+        schema:
+          type: string
+      - in: query
+        name: reportingStatus
+        schema:
+          type: string
+          enum:
+          - COMPLETE
+          - PARTIAL
+          - UNKNOWN
+          - ZERO_REPORT
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: startDate
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD period overlap.
+      - in: query
+        name: verificationStatus
+        schema:
+          type: string
+          enum:
+          - NOT_ASSESSED
+          - PENDING
+          - REJECTED
+          - VERIFIED
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDiseaseSignalList'
+          description: ''
+  /api/v1/surveillance/verification-status/:
+    get:
+      operationId: v1_surveillance_verification_status_retrieve
+      parameters:
+      - in: query
+        name: adminAreaId
+        schema:
+          type: string
+      - in: query
+        name: classification
+        schema:
+          type: string
+          enum:
+          - MODELLED_RISK
+          - REJECTED
+          - REPORTED
+          - UNDER_REVIEW
+          - VERIFIED
+      - in: query
+        name: countryCode
+        schema:
+          type: string
+      - in: query
+        name: diseaseId
+        schema:
+          type: string
+      - in: query
+        name: endDate
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD period overlap.
+      - in: query
+        name: reportingPeriodId
+        schema:
+          type: string
+      - in: query
+        name: reportingStatus
+        schema:
+          type: string
+          enum:
+          - COMPLETE
+          - PARTIAL
+          - UNKNOWN
+          - ZERO_REPORT
+      - in: query
+        name: startDate
+        schema:
+          type: string
+        description: Inclusive YYYY-MM-DD period overlap.
+      - in: query
+        name: verificationStatus
+        schema:
+          type: string
+          enum:
+          - NOT_ASSESSED
+          - PENDING
+          - REJECTED
+          - VERIFIED
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationSummaryResponse'
+          description: ''
+components:
+  schemas:
+    ApiRoot:
+      type: object
+      properties:
+        service:
+          type: string
+        version:
+          type: string
+      required:
+      - service
+      - version
+    Commodity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 80
+        sku:
+          type: string
+          maxLength: 100
+        name:
+          type: string
+          maxLength: 180
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CommodityCategory'
+          readOnly: true
+        unitOfMeasure:
+          type: string
+          readOnly: true
+        commodityType:
+          type: string
+          readOnly: true
+        temperatureMinC:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        temperatureMaxC:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        coldChainRequired:
+          type: boolean
+          readOnly: true
+        storageConditions:
+          type: string
+          readOnly: true
+        handlingNotes:
+          type: string
+          readOnly: true
+        isActive:
+          type: boolean
+          readOnly: true
+      required:
+      - category
+      - code
+      - coldChainRequired
+      - commodityType
+      - handlingNotes
+      - id
+      - isActive
+      - name
+      - storageConditions
+      - temperatureMaxC
+      - temperatureMinC
+      - unitOfMeasure
+    CommodityCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 60
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+      required:
+      - code
+      - id
+      - name
+    ConsumptionDataStatusEnum:
+      enum:
+      - MISSING
+      - ZERO
+      - AVAILABLE
+      type: string
+      description: |-
+        * `MISSING` - MISSING
+        * `ZERO` - ZERO
+        * `AVAILABLE` - AVAILABLE
+    CurrentUser:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        isStaff:
+          type: boolean
+      required:
+      - email
+      - id
+      - isStaff
+      - username
+    DirectionEnum:
+      enum:
+      - INCREASE
+      - DECREASE
+      type: string
+      description: |-
+        * `INCREASE` - INCREASE
+        * `DECREASE` - DECREASE
+    Disease:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 80
+        name:
+          type: string
+          maxLength: 180
+        description:
+          type: string
+      required:
+      - code
+      - id
+      - name
+    DiseaseSignal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        disease:
+          allOf:
+          - $ref: '#/components/schemas/Disease'
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        administrativeAreaId:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        administrativeAreaName:
+          type: string
+          readOnly: true
+          nullable: true
+        reportingPeriod:
+          allOf:
+          - $ref: '#/components/schemas/ReportingPeriod'
+          readOnly: true
+        casesReported:
+          type: integer
+          readOnly: true
+          nullable: true
+        casesConfirmed:
+          type: integer
+          readOnly: true
+          nullable: true
+        hospitalisations:
+          type: integer
+          readOnly: true
+          nullable: true
+        deaths:
+          type: integer
+          readOnly: true
+          nullable: true
+        reportingStatus:
+          type: string
+          readOnly: true
+        verificationStatus:
+          type: string
+          readOnly: true
+        signalClassification:
+          type: string
+          readOnly: true
+        sourceName:
+          type: string
+          readOnly: true
+        provenance:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        confidence:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,4})?$
+          nullable: true
+        qualityMetadata:
+          readOnly: true
+        lastUpdatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+        notes:
+          type: string
+      required:
+      - administrativeAreaId
+      - administrativeAreaName
+      - casesConfirmed
+      - casesReported
+      - countryCode
+      - deaths
+      - disease
+      - hospitalisations
+      - id
+      - lastUpdatedAt
+      - provenance
+      - qualityMetadata
+      - reportingPeriod
+      - reportingStatus
+      - signalClassification
+      - sourceName
+      - verificationStatus
+    DiseaseTrendResponse:
+      type: object
+      properties:
+        diseaseId:
+          type: string
+          format: uuid
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiseaseTrendRow'
+        asOf:
+          type: string
+          format: date-time
+      required:
+      - asOf
+      - diseaseId
+      - results
+    DiseaseTrendRow:
+      type: object
+      properties:
+        reportingPeriodId:
+          type: string
+          format: uuid
+        label:
+          type: string
+        periodType:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        signalCount:
+          type: integer
+        casesReported:
+          type: integer
+          nullable: true
+        casesConfirmed:
+          type: integer
+          nullable: true
+        hospitalisations:
+          type: integer
+          nullable: true
+        deaths:
+          type: integer
+          nullable: true
+        meanConfidence:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,4})?$
+          nullable: true
+      required:
+      - casesConfirmed
+      - casesReported
+      - deaths
+      - endDate
+      - hospitalisations
+      - label
+      - meanConfidence
+      - periodType
+      - reportingPeriodId
+      - signalCount
+      - startDate
+    ExpiryRisk:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        batchId:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+        facilityName:
+          type: string
+        countryCode:
+          type: string
+        administrativeAreaId:
+          type: string
+          format: uuid
+          nullable: true
+        commodityId:
+          type: string
+          format: uuid
+        commodityCode:
+          type: string
+        commodityName:
+          type: string
+        batchIdentifier:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        asOf:
+          type: string
+          format: date
+        daysUntilExpiry:
+          type: integer
+        availableQuantityAtRisk:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        unit:
+          type: string
+        estimatedDailyConsumption:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        consumptionDataStatus:
+          $ref: '#/components/schemas/ConsumptionDataStatusEnum'
+        estimatedDemandBeforeExpiry:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        estimatedUnconsumedQuantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        estimatedValueAtRisk:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        valueCurrency:
+          type: string
+          nullable: true
+        priceProvenanceId:
+          type: string
+          format: uuid
+          nullable: true
+        redistributionEligibility:
+          $ref: '#/components/schemas/RedistributionEligibilityEnum'
+        redistributionIsRecommendation:
+          type: boolean
+        qualityWarnings:
+          type: array
+          items:
+            type: string
+        provenanceOrigin:
+          type: string
+      required:
+      - administrativeAreaId
+      - asOf
+      - availableQuantityAtRisk
+      - batchId
+      - batchIdentifier
+      - commodityCode
+      - commodityId
+      - commodityName
+      - consumptionDataStatus
+      - countryCode
+      - daysUntilExpiry
+      - estimatedDailyConsumption
+      - estimatedDemandBeforeExpiry
+      - estimatedUnconsumedQuantity
+      - estimatedValueAtRisk
+      - expiryDate
+      - facilityId
+      - facilityName
+      - id
+      - priceProvenanceId
+      - provenanceOrigin
+      - qualityWarnings
+      - redistributionEligibility
+      - redistributionIsRecommendation
+      - unit
+      - valueCurrency
+    FacilityCapacity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        facilityId:
+          type: string
+          format: uuid
+          readOnly: true
+        facilityName:
+          type: string
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        administrativeAreaId:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reportingPeriodId:
+          type: string
+          format: uuid
+          readOnly: true
+        bedCapacity:
+          type: integer
+          readOnly: true
+          nullable: true
+        occupiedBeds:
+          type: integer
+          readOnly: true
+          nullable: true
+        availableBeds:
+          type: integer
+          readOnly: true
+          nullable: true
+        staffAvailableCount:
+          type: integer
+          readOnly: true
+          nullable: true
+        staffMetadata:
+          readOnly: true
+        criticalCareCapable:
+          type: boolean
+          readOnly: true
+          nullable: true
+        laboratoryCapable:
+          type: boolean
+          readOnly: true
+          nullable: true
+        coldChainCapacity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,13}(?:\.\d{0,3})?$
+          readOnly: true
+          nullable: true
+        coldChainUnit:
+          type: string
+          readOnly: true
+        provenanceId:
+          type: string
+          format: uuid
+          readOnly: true
+        lastUpdatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - administrativeAreaId
+      - availableBeds
+      - bedCapacity
+      - coldChainCapacity
+      - coldChainUnit
+      - countryCode
+      - criticalCareCapable
+      - facilityId
+      - facilityName
+      - id
+      - laboratoryCapable
+      - lastUpdatedAt
+      - occupiedBeds
+      - provenanceId
+      - reportingPeriodId
+      - staffAvailableCount
+      - staffMetadata
+    FacilityReadinessResponse:
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        readinessStatus:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacilityReadinessRow'
+        asOf:
+          type: string
+          format: date-time
+      required:
+      - asOf
+      - facilityId
+      - readinessStatus
+      - results
+    FacilityReadinessRow:
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        facilityName:
+          type: string
+        countryCode:
+          type: string
+        administrativeAreaId:
+          type: string
+          format: uuid
+          nullable: true
+        reportingPeriodId:
+          type: string
+          format: uuid
+        readinessStatus:
+          type: string
+        bedCapacity:
+          type: integer
+          nullable: true
+        occupiedBeds:
+          type: integer
+          nullable: true
+        availableBeds:
+          type: integer
+          nullable: true
+        bedUtilizationPercent:
+          type: number
+          format: double
+          nullable: true
+        staffAvailableCount:
+          type: integer
+          nullable: true
+        criticalCareCapable:
+          type: boolean
+          nullable: true
+        laboratoryCapable:
+          type: boolean
+          nullable: true
+        coldChainCapacity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,13}(?:\.\d{0,3})?$
+          nullable: true
+        coldChainUnit:
+          type: string
+        storage:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        services:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        lastUpdatedAt:
+          type: string
+          format: date-time
+      required:
+      - administrativeAreaId
+      - availableBeds
+      - bedCapacity
+      - bedUtilizationPercent
+      - coldChainCapacity
+      - coldChainUnit
+      - countryCode
+      - criticalCareCapable
+      - facilityId
+      - facilityName
+      - laboratoryCapable
+      - lastUpdatedAt
+      - occupiedBeds
+      - readinessStatus
+      - reportingPeriodId
+      - services
+      - staffAvailableCount
+      - storage
+    FacilityServiceCapability:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        facilityId:
+          type: string
+          format: uuid
+          readOnly: true
+        reportingPeriodId:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 80
+        name:
+          type: string
+          maxLength: 180
+        isAvailable:
+          type: boolean
+          readOnly: true
+          nullable: true
+        capacityCount:
+          type: integer
+          readOnly: true
+          nullable: true
+        metadata: {}
+        provenanceId:
+          type: string
+          format: uuid
+          readOnly: true
+        lastUpdatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - capacityCount
+      - code
+      - facilityId
+      - id
+      - isAvailable
+      - lastUpdatedAt
+      - name
+      - provenanceId
+      - reportingPeriodId
+    FefoIssueCreateRequest:
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        commodityId:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        provenanceId:
+          type: string
+          format: uuid
+        sourceId:
+          type: string
+          format: uuid
+          nullable: true
+        occurredAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          maxLength: 240
+        idempotencyKey:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - commodityId
+      - facilityId
+      - provenanceId
+      - quantity
+    ForecastCreateRequest:
+      type: object
+      properties:
+        countryCode:
+          type: string
+          minLength: 2
+          maxLength: 2
+        facilityId:
+          type: string
+          format: uuid
+        commodityId:
+          type: string
+          format: uuid
+        horizonDays:
+          type: integer
+          maximum: 365
+          minimum: 1
+        method:
+          allOf:
+          - $ref: '#/components/schemas/MethodEnum'
+          default: AUTO
+      required:
+      - commodityId
+      - countryCode
+      - facilityId
+      - horizonDays
+    ForecastPoint:
+      type: object
+      properties:
+        targetDate:
+          type: string
+          format: date
+          readOnly: true
+        forecastQuantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+          nullable: true
+        lowerBound:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+          nullable: true
+        upperBound:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+          nullable: true
+        unit:
+          type: string
+          maxLength: 32
+        uncertaintyMethod:
+          type: string
+          readOnly: true
+      required:
+      - forecastQuantity
+      - lowerBound
+      - targetDate
+      - uncertaintyMethod
+      - unit
+      - upperBound
+    ForecastRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        facilityId:
+          type: string
+          format: uuid
+          readOnly: true
+        facilityName:
+          type: string
+          readOnly: true
+        commodityId:
+          type: string
+          format: uuid
+          readOnly: true
+        commodityCode:
+          type: string
+          readOnly: true
+        commodityName:
+          type: string
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        horizonDays:
+          type: integer
+          readOnly: true
+        requestedMethod:
+          type: string
+          readOnly: true
+        method:
+          type: string
+          maxLength: 40
+        modelVersion:
+          type: string
+          readOnly: true
+        inputStartDate:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        inputEndDate:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        generatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        inputSummary:
+          readOnly: true
+        qualityWarnings:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        errorCode:
+          type: string
+          readOnly: true
+        errorMessage:
+          type: string
+          readOnly: true
+        taskId:
+          type: string
+          readOnly: true
+        values:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForecastPoint'
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - commodityCode
+      - commodityId
+      - commodityName
+      - completedAt
+      - countryCode
+      - createdAt
+      - errorCode
+      - errorMessage
+      - facilityId
+      - facilityName
+      - generatedAt
+      - horizonDays
+      - id
+      - inputEndDate
+      - inputStartDate
+      - inputSummary
+      - modelVersion
+      - qualityWarnings
+      - requestedMethod
+      - taskId
+      - values
+    GeographicSummaryRow:
+      type: object
+      properties:
+        countryCode:
+          type: string
+        administrativeAreaId:
+          type: string
+          format: uuid
+          nullable: true
+        administrativeAreaName:
+          type: string
+          nullable: true
+        diseaseId:
+          type: string
+          format: uuid
+        diseaseCode:
+          type: string
+        diseaseName:
+          type: string
+        reportingPeriodId:
+          type: string
+          format: uuid
+        periodStartDate:
+          type: string
+          format: date
+        periodEndDate:
+          type: string
+          format: date
+        signalCount:
+          type: integer
+        casesReported:
+          type: integer
+          nullable: true
+        casesConfirmed:
+          type: integer
+          nullable: true
+        hospitalisations:
+          type: integer
+          nullable: true
+        deaths:
+          type: integer
+          nullable: true
+      required:
+      - administrativeAreaId
+      - administrativeAreaName
+      - casesConfirmed
+      - casesReported
+      - countryCode
+      - deaths
+      - diseaseCode
+      - diseaseId
+      - diseaseName
+      - hospitalisations
+      - periodEndDate
+      - periodStartDate
+      - reportingPeriodId
+      - signalCount
+    GroupByEnum:
+      enum:
+      - commodity
+      - facility
+      - adminArea
+      type: string
+      description: |-
+        * `commodity` - commodity
+        * `facility` - facility
+        * `adminArea` - adminArea
+    InventoryAreaSummaryResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        asOf:
+          type: string
+          format: date-time
+      required:
+      - asOf
+      - count
+      - next
+      - previous
+      - results
+    InventoryBatch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        facilityId:
+          type: string
+          format: uuid
+          readOnly: true
+        facilityName:
+          type: string
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        administrativeAreaId:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        administrativeAreaName:
+          type: string
+          readOnly: true
+          nullable: true
+        commodity:
+          allOf:
+          - $ref: '#/components/schemas/Commodity'
+          readOnly: true
+        batchIdentifier:
+          type: string
+          readOnly: true
+        quantityReceived:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+        quantityOnHand:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+        quantityReserved:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+        quantityAvailable:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+        unit:
+          type: string
+          maxLength: 32
+        manufacturingDate:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        expiryDate:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        storageCondition:
+          type: string
+          readOnly: true
+        supplierReference:
+          type: string
+          readOnly: true
+        lastVerifiedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        receivedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        daysOfStock:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+          readOnly: true
+        stockStatus:
+          type: string
+          readOnly: true
+        expiryStatus:
+          type: string
+          readOnly: true
+        consumptionDataStatus:
+          allOf:
+          - $ref: '#/components/schemas/ConsumptionDataStatusEnum'
+          readOnly: true
+        consumptionWindowDays:
+          type: integer
+          readOnly: true
+        asOf:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        provenance:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+      required:
+      - administrativeAreaId
+      - administrativeAreaName
+      - asOf
+      - batchIdentifier
+      - commodity
+      - consumptionDataStatus
+      - consumptionWindowDays
+      - countryCode
+      - daysOfStock
+      - expiryDate
+      - expiryStatus
+      - facilityId
+      - facilityName
+      - id
+      - lastVerifiedAt
+      - manufacturingDate
+      - provenance
+      - quantityAvailable
+      - quantityOnHand
+      - quantityReceived
+      - quantityReserved
+      - receivedAt
+      - stockStatus
+      - storageCondition
+      - supplierReference
+      - unit
+    InventorySummaryResponse:
+      type: object
+      properties:
+        groupBy:
+          $ref: '#/components/schemas/GroupByEnum'
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        asOf:
+          type: string
+          format: date-time
+      required:
+      - asOf
+      - count
+      - groupBy
+      - next
+      - previous
+      - results
+    MethodEnum:
+      enum:
+      - AUTO
+      - MOVING_AVERAGE
+      - SEASONAL
+      type: string
+      description: |-
+        * `AUTO` - Automatic baseline/seasonal selection
+        * `MOVING_AVERAGE` - Moving average
+        * `SEASONAL` - Optional seasonal baseline
+    MovementTypeEnum:
+      enum:
+      - RECEIPT
+      - ADJUSTMENT
+      - ISSUE
+      - RESERVATION
+      - RELEASE
+      - TRANSFER_IN
+      - TRANSFER_OUT
+      type: string
+      description: |-
+        * `RECEIPT` - Receipt
+        * `ADJUSTMENT` - Adjustment
+        * `ISSUE` - Issue
+        * `RESERVATION` - Reservation
+        * `RELEASE` - Reservation release
+        * `TRANSFER_IN` - Transfer in
+        * `TRANSFER_OUT` - Transfer out
+    PaginatedCommodityList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Commodity'
+    PaginatedDiseaseList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Disease'
+    PaginatedDiseaseSignalList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiseaseSignal'
+    PaginatedExpiryRisk:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpiryRisk'
+        asOf:
+          type: string
+          format: date-time
+      required:
+      - asOf
+      - count
+      - next
+      - previous
+      - results
+    PaginatedFacilityCapacityList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacilityCapacity'
+    PaginatedFacilityReadiness:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacilityReadinessRow'
+        asOf:
+          type: string
+          format: date-time
+      required:
+      - asOf
+      - count
+      - next
+      - previous
+      - results
+    PaginatedFacilityServiceCapabilityList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacilityServiceCapability'
+    PaginatedForecastPointList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForecastPoint'
+    PaginatedGeographicSummary:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GeographicSummaryRow'
+        asOf:
+          type: string
+          format: date-time
+      required:
+      - asOf
+      - count
+      - next
+      - previous
+      - results
+    PaginatedInventoryBatchList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryBatch'
+    PaginatedPriorityScoreList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriorityScore'
+    PaginatedStockMovementList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMovement'
+    PaginatedStorageCapacityList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StorageCapacity'
+    PriorityRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        commodityId:
+          type: string
+          format: uuid
+          readOnly: true
+        commodityCode:
+          type: string
+          readOnly: true
+        commodityName:
+          type: string
+          readOnly: true
+        periodId:
+          type: string
+          format: uuid
+          readOnly: true
+        scopeType:
+          type: string
+          readOnly: true
+        administrativeAreaId:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        modelVersion:
+          type: string
+          readOnly: true
+        methodology:
+          type: string
+          maxLength: 120
+        weightConfiguration:
+          readOnly: true
+        classificationThresholds:
+          readOnly: true
+        provisionalWeights:
+          type: boolean
+          readOnly: true
+        generatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        inputSummary:
+          readOnly: true
+        qualityWarnings:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        errorCode:
+          type: string
+          readOnly: true
+        errorMessage:
+          type: string
+          readOnly: true
+        taskId:
+          type: string
+          readOnly: true
+        scores:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - administrativeAreaId
+      - classificationThresholds
+      - commodityCode
+      - commodityId
+      - commodityName
+      - completedAt
+      - countryCode
+      - createdAt
+      - errorCode
+      - errorMessage
+      - generatedAt
+      - id
+      - inputSummary
+      - modelVersion
+      - periodId
+      - provisionalWeights
+      - qualityWarnings
+      - scopeType
+      - scores
+      - taskId
+      - weightConfiguration
+    PriorityRunCreateRequest:
+      type: object
+      properties:
+        countryCode:
+          type: string
+          minLength: 2
+          maxLength: 2
+        commodityId:
+          type: string
+          format: uuid
+        periodId:
+          type: string
+          format: uuid
+        scopeType:
+          allOf:
+          - $ref: '#/components/schemas/ScopeTypeEnum'
+          default: FACILITY
+        administrativeAreaId:
+          type: string
+          format: uuid
+          nullable: true
+        weights:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+            minimum: 0
+        thresholds:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+            maximum: 1
+            minimum: 0
+      required:
+      - commodityId
+      - countryCode
+      - periodId
+    PriorityScore:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        runId:
+          type: string
+          format: uuid
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        commodityId:
+          type: string
+          format: uuid
+          readOnly: true
+        periodId:
+          type: string
+          format: uuid
+          readOnly: true
+        targetId:
+          type: string
+          readOnly: true
+        targetType:
+          type: string
+          readOnly: true
+        targetName:
+          type: string
+          readOnly: true
+        priorityScore:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        priorityClassification:
+          type: string
+          readOnly: true
+        indicatorContributions:
+          readOnly: true
+        dataCompleteness:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,4})?$
+          readOnly: true
+        confidence:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,4})?$
+          nullable: true
+        confidenceMethod:
+          type: string
+          readOnly: true
+        modelVersion:
+          type: string
+          readOnly: true
+        weightConfiguration:
+          readOnly: true
+        generatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+        context: {}
+      required:
+      - commodityId
+      - confidenceMethod
+      - countryCode
+      - dataCompleteness
+      - generatedAt
+      - id
+      - indicatorContributions
+      - modelVersion
+      - periodId
+      - priorityClassification
+      - priorityScore
+      - runId
+      - targetId
+      - targetName
+      - targetType
+      - weightConfiguration
+    RedistributionEligibilityEnum:
+      enum:
+      - NOT_ELIGIBLE
+      - UNKNOWN
+      - POTENTIAL_REVIEW
+      - NOT_INDICATED
+      type: string
+      description: |-
+        * `NOT_ELIGIBLE` - NOT_ELIGIBLE
+        * `UNKNOWN` - UNKNOWN
+        * `POTENTIAL_REVIEW` - POTENTIAL_REVIEW
+        * `NOT_INDICATED` - NOT_INDICATED
+    ReportingCoverageResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportingCoverageRow'
+        asOf:
+          type: string
+          format: date-time
+      required:
+      - asOf
+      - results
+    ReportingCoverageRow:
+      type: object
+      properties:
+        countryCode:
+          type: string
+        reportingPeriodId:
+          type: string
+          format: uuid
+        periodStartDate:
+          type: string
+          format: date
+        levelCode:
+          type: string
+        reportingAreas:
+          type: integer
+        mappedAreas:
+          type: integer
+        coveragePercent:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - countryCode
+      - coveragePercent
+      - levelCode
+      - mappedAreas
+      - periodStartDate
+      - reportingAreas
+      - reportingPeriodId
+    ReportingPeriod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        periodType:
+          type: string
+          readOnly: true
+        startDate:
+          type: string
+          format: date
+          readOnly: true
+        endDate:
+          type: string
+          format: date
+          readOnly: true
+        label:
+          type: string
+          maxLength: 80
+      required:
+      - countryCode
+      - endDate
+      - id
+      - periodType
+      - startDate
+    ScopeTypeEnum:
+      enum:
+      - FACILITY
+      - ADMIN_AREA
+      type: string
+      description: |-
+        * `FACILITY` - Facilities
+        * `ADMIN_AREA` - Administrative areas
+    StatusEnum:
+      enum:
+      - PENDING
+      - RUNNING
+      - COMPLETED
+      - FAILED
+      type: string
+      description: |-
+        * `PENDING` - Pending
+        * `RUNNING` - Running
+        * `COMPLETED` - Completed
+        * `FAILED` - Failed
+    StockMovement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        batchId:
+          type: string
+          format: uuid
+          readOnly: true
+        movementType:
+          type: string
+          readOnly: true
+        onHandDelta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+        reservedDelta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+        unit:
+          type: string
+          maxLength: 32
+        occurredAt:
+          type: string
+          format: date-time
+          readOnly: true
+        recordedAt:
+          type: string
+          format: date-time
+          readOnly: true
+        referenceType:
+          type: string
+          readOnly: true
+        referenceId:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reason:
+          type: string
+          maxLength: 240
+        actorId:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        sourceId:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        provenanceId:
+          type: string
+          format: uuid
+          readOnly: true
+        idempotencyKey:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+      required:
+      - actorId
+      - batchId
+      - id
+      - idempotencyKey
+      - movementType
+      - occurredAt
+      - onHandDelta
+      - provenanceId
+      - recordedAt
+      - referenceId
+      - referenceType
+      - reservedDelta
+      - sourceId
+      - unit
+    StockMovementCreateRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        movementType:
+          $ref: '#/components/schemas/MovementTypeEnum'
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        direction:
+          $ref: '#/components/schemas/DirectionEnum'
+        provenanceId:
+          type: string
+          format: uuid
+        sourceId:
+          type: string
+          format: uuid
+          nullable: true
+        occurredAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          maxLength: 240
+        referenceType:
+          type: string
+          maxLength: 80
+        referenceId:
+          type: string
+          format: uuid
+          nullable: true
+        idempotencyKey:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - batchId
+      - movementType
+      - provenanceId
+      - quantity
+    StorageCapacity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        facilityId:
+          type: string
+          format: uuid
+          readOnly: true
+        reportingPeriodId:
+          type: string
+          format: uuid
+          readOnly: true
+        storageType:
+          type: string
+          readOnly: true
+        capacityQuantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,13}(?:\.\d{0,3})?$
+          readOnly: true
+          nullable: true
+        occupiedQuantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,13}(?:\.\d{0,3})?$
+          readOnly: true
+          nullable: true
+        unit:
+          type: string
+          maxLength: 40
+        temperatureMinC:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        temperatureMaxC:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        provenanceId:
+          type: string
+          format: uuid
+          readOnly: true
+        lastUpdatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - capacityQuantity
+      - facilityId
+      - id
+      - lastUpdatedAt
+      - occupiedQuantity
+      - provenanceId
+      - reportingPeriodId
+      - storageType
+      - temperatureMaxC
+      - temperatureMinC
+      - unit
+    TokenBlacklistRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - refresh
+    TokenObtainPair:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - refresh
+    TokenObtainPairRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+      - username
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    VerificationSummaryResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerificationSummaryRow'
+        asOf:
+          type: string
+          format: date-time
+      required:
+      - asOf
+      - results
+    VerificationSummaryRow:
+      type: object
+      properties:
+        countryCode:
+          type: string
+        verificationStatus:
+          type: string
+        classification:
+          type: string
+        signalCount:
+          type: integer
+      required:
+      - classification
+      - countryCode
+      - signalCount
+      - verificationStatus
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
