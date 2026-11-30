@@ -284,7 +284,7 @@ def inventory_summary(*, queryset, group_by="commodity"):
 @transaction.atomic
 def record_stock_movement(*, batch_id, movement_type, quantity, provenance, actor=None,
                           source=None, occurred_at=None, reason="", reference_type="", reference_id=None,
-                          idempotency_key=None, adjustment_direction=None):
+                          idempotency_key=None, adjustment_direction=None, request_id=""):
     """Lock the batch, record immutable movement evidence and update balance atomically."""
     try:
         quantity = Decimal(str(quantity))
@@ -316,6 +316,7 @@ def record_stock_movement(*, batch_id, movement_type, quantity, provenance, acto
                 return existing, False
             raise StockConflict("Idempotency key was already used for a different movement.")
 
+    previous = {"onHand": str(batch.on_hand_quantity), "reserved": str(batch.reserved_quantity)}
     on_hand_delta, reserved_delta = _movement_deltas(movement_type, quantity, adjustment_direction)
     next_on_hand = batch.on_hand_quantity + on_hand_delta
     next_reserved = batch.reserved_quantity + reserved_delta
@@ -372,6 +373,14 @@ def record_stock_movement(*, batch_id, movement_type, quantity, provenance, acto
         source=source,
         provenance=provenance,
     )
+    if movement_type == StockMovement.MovementType.ADJUSTMENT:
+        from apps.audit.services import record_audit
+        record_audit(action="INVENTORY_ADJUSTMENT", entity=batch, actor=actor,
+                     before=previous,
+                     after={"onHand": str(next_on_hand), "reserved": str(next_reserved),
+                            "movementId": str(movement.pk), "quantity": str(quantity),
+                            "direction": adjustment_direction}, reason=reason,
+                     request_id=request_id)
     return movement, True
 
 

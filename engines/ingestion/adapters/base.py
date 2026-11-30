@@ -1,4 +1,5 @@
 from dataclasses import asdict, dataclass
+import os
 
 
 class AdapterError(ValueError):
@@ -56,7 +57,69 @@ class NigeriaAdapter(BaseCountryAdapter):
     }
 
 
-ADAPTERS = {"kenya": KenyaAdapter, "nigeria": NigeriaAdapter}
+class KenyaMFLAdapter(KenyaAdapter):
+    """Normalizes authorised Master Health Facility Registry exports."""
+
+
+class KenyaKHISAdapter(KenyaAdapter):
+    """Normalizes authorised KHIS reporting exports; it never logs in or scrapes KHIS."""
+    provider_aliases = {
+        "country_code": ("countryCode",), "country": ("countryName",),
+        "administrative_area": ("county", "countyName", "orgUnitName", "organisationUnit"),
+        "reporting_period_start": ("periodStartDate", "startDate"),
+        "reporting_period_end": ("periodEndDate", "endDate"),
+    }
+
+
+class KenyaBoundariesAdapter(KenyaAdapter):
+    """Validates the CRS and geometry in supplied licensed boundary files."""
+
+
+class KenyaWorldPopAdapter(KenyaAdapter):
+    provider_aliases = {"population": ("population_count", "pop", "value"),
+                        "administrative_area": ("county", "county_name", "area_name")}
+
+
+class KenyaOSMAdapter(KenyaAdapter):
+    provider_aliases = {"external_id": ("osm_id", "@id"), "name": ("name:en", "name"),
+                        "latitude": ("lat",), "longitude": ("lon", "lng")}
+
+
+class NigeriaNHFRAdapter(NigeriaAdapter):
+    """Normalizes authorised Nigeria Health Facility Registry exports."""
+
+
+class NigeriaNHMISAdapter(NigeriaAdapter):
+    """Normalizes authorised NHMIS/DHIS2 exports only."""
+    provider_aliases = {
+        "country_code": ("countryCode",), "country": ("countryName",),
+        "administrative_area": ("state", "stateName", "orgUnitName", "organisationUnit"),
+        "reporting_period_start": ("periodStartDate", "startDate"),
+        "reporting_period_end": ("periodEndDate", "endDate"),
+    }
+
+
+class NCDCSurveillanceAdapter(NigeriaAdapter):
+    """Accepts only surveillance files supplied under an authorised release."""
+    provider_aliases = {"reporting_period_start": ("start_date", "period_start"),
+                        "reporting_period_end": ("end_date", "period_end")}
+
+
+class NigeriaBoundariesAdapter(NigeriaAdapter):
+    """Validates the CRS and geometry in supplied licensed boundary files."""
+
+
+class NigeriaWorldPopAdapter(NigeriaAdapter):
+    provider_aliases = {"population": ("population_count", "pop", "value"),
+                        "administrative_area": ("state", "state_name", "area_name")}
+
+
+class NigeriaOSMAdapter(NigeriaAdapter):
+    provider_aliases = {"external_id": ("osm_id", "@id"), "name": ("name:en", "name"),
+                        "latitude": ("lat",), "longitude": ("lon", "lng")}
+
+
+ADAPTERS = {"kenya": KenyaAdapter, "nigeria": NigeriaAdapter, "ke": KenyaAdapter, "ng": NigeriaAdapter}
 
 SOURCE_CATALOG = (
     SourceSpec("kenya_mfl", "Kenya Master Health Facility Registry", "KE", "facilities",
@@ -87,13 +150,31 @@ SOURCE_CATALOG = (
     SourceSpec("osm_ng", "OpenStreetMap Nigeria extract", "NG", "roads_and_places", ("GEOJSON", "GEOPACKAGE"),
                "public_or_licensed", notes="Observe ODbL attribution and the provider's usage policy."),
 )
+SOURCE_ADAPTERS = {
+    "kenya_mfl": KenyaMFLAdapter, "kenya_khis": KenyaKHISAdapter,
+    "kenya_boundaries": KenyaBoundariesAdapter, "worldpop_ke": KenyaWorldPopAdapter, "osm_ke": KenyaOSMAdapter,
+    "nigeria_nhfr": NigeriaNHFRAdapter, "nigeria_nhmis": NigeriaNHMISAdapter,
+    "ncdc_surveillance": NCDCSurveillanceAdapter, "nigeria_boundaries": NigeriaBoundariesAdapter,
+    "worldpop_ng": NigeriaWorldPopAdapter, "osm_ng": NigeriaOSMAdapter,
+}
+ADAPTERS.update(SOURCE_ADAPTERS)
 
 
 def get_adapter(country_code):
     key = country_code.lower()
-    if key not in ADAPTERS:
+    adapter_class = ADAPTERS.get(key)
+    if not adapter_class:
         raise AdapterError(f"No country adapter is configured for {country_code}.")
-    return ADAPTERS[key]()
+    return adapter_class()
+
+
+def register_adapter(code, adapter_class):
+    """Register an optional provider adapter without changing domain apps."""
+    if not isinstance(adapter_class, type) or not issubclass(adapter_class, BaseCountryAdapter):
+        raise AdapterError("Adapter classes must derive from BaseCountryAdapter.")
+    if not code or not str(code).strip():
+        raise AdapterError("Adapter code must be non-empty.")
+    ADAPTERS[str(code).lower()] = adapter_class
 
 
 def source_catalog(country_code=None):
@@ -101,3 +182,17 @@ def source_catalog(country_code=None):
     if country_code:
         items = tuple(spec for spec in items if spec.country_code == country_code.upper())
     return [asdict(item) for item in items]
+
+
+def resolve_connection_config(config):
+    """Resolve configured env var references at connector-use time; never store values in the database."""
+    resolved = {}
+    for key, value in config.items():
+        if key.endswith(("_env", "_env_var")):
+            env_name = str(value)
+            resolved[key.rsplit("_env", 1)[0].rstrip("_")] = os.environ.get(env_name)
+        elif isinstance(value, dict):
+            resolved[key] = resolve_connection_config(value)
+        else:
+            resolved[key] = value
+    return resolved

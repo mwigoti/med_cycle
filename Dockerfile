@@ -17,7 +17,7 @@ RUN python -m pip install --no-cache-dir --requirement "/tmp/requirements/${REQU
 RUN groupadd --system medcycle \
     && useradd --system --gid medcycle --create-home --home-dir /home/medcycle medcycle
 COPY --chown=medcycle:medcycle . /app
-RUN mkdir -p /app/staticfiles && chown medcycle:medcycle /app/staticfiles
+RUN mkdir -p /app/staticfiles /app/media && chown -R medcycle:medcycle /app/staticfiles /app/media
 
 USER medcycle
 EXPOSE 8000

@@ -24,6 +24,8 @@ class DataImport(UUIDTimestampedModel):
     provenance = models.ForeignKey("provenance.ProvenanceRecord", null=True, blank=True, on_delete=models.PROTECT,
                                    related_name="data_imports")
     country = models.ForeignKey("geography.Country", on_delete=models.PROTECT, related_name="data_imports")
+    administrative_area_scope = models.ForeignKey("geography.AdministrativeArea", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="data_imports")
     requested_by = models.ForeignKey("identity.User", null=True, blank=True, on_delete=models.SET_NULL,
                                      related_name="data_imports")
     dataset = models.CharField(max_length=120)
@@ -34,7 +36,7 @@ class DataImport(UUIDTimestampedModel):
     file_format = models.CharField(max_length=12, choices=FileFormat.choices)
     source_file = models.FileField(upload_to="data-imports/%Y/%m/", null=True, blank=True)
     file_sha256 = models.CharField(max_length=64, blank=True)
-    source_crs = models.CharField(max_length=120, blank=True)
+    source_crs = models.TextField(blank=True)
     target_crs = models.CharField(max_length=32, default="EPSG:4326")
     source_layer = models.CharField(max_length=120, blank=True)
     status = models.CharField(max_length=24, choices=Status.choices, default=Status.PENDING)
@@ -58,6 +60,8 @@ class DataImport(UUIDTimestampedModel):
             raise ValidationError({"reporting_period_end": "Reporting period end must not precede its start."})
         if self.target_crs != "EPSG:4326":
             raise ValidationError({"target_crs": "MedCycle geographic storage uses EPSG:4326."})
+        if self.administrative_area_scope_id and self.administrative_area_scope.country_id != self.country_id:
+            raise ValidationError({"administrative_area_scope": "Import scope must belong to the import country."})
 
     @property
     def quality_score(self):
@@ -153,6 +157,25 @@ class DataValidationRule(UUIDTimestampedModel):
         ordering = ("country__code", "dataset", "code")
         constraints = [models.UniqueConstraint(fields=("country", "dataset", "code"),
                                                 name="uniq_validation_rule_scope_code")]
+
+    def clean(self):
+        if self.rule_type == self.RuleType.REGEX:
+            import re
+            pattern = self.parameters.get("pattern")
+            if not isinstance(pattern, str) or not pattern:
+                raise ValidationError({"parameters": "Regex rules require a non-empty pattern."})
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValidationError({"parameters": f"Invalid regular expression: {exc}."}) from exc
+        if self.rule_type == self.RuleType.ENUM and not isinstance(self.parameters.get("allowed"), list):
+            raise ValidationError({"parameters": "Enum rules require an allowed array."})
+        if self.rule_type == self.RuleType.UNIT_MATCH and not self.parameters.get("expected"):
+            raise ValidationError({"parameters": "Unit-match rules require an expected unit."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
 
 
 class DataLineage(UUIDTimestampedModel):

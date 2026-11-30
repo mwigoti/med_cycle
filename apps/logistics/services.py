@@ -437,6 +437,10 @@ def create_transfer(*, recommendation_id, actor, idempotency_key, route=None, re
     _event(order, actor=actor, event_type="CREATED", to_status=TransferOrder.Status.DRAFT,
            metadata={"recommendationId": str(recommendation.pk)}, request_id=request_id,
            idempotency_key=uuid.uuid5(order.pk, "created"))
+    from apps.audit.services import record_audit
+    record_audit(action="TRANSFER_CREATED", entity=order, actor=actor, request_id=request_id,
+                 after={"status": order.status, "origin": str(order.origin_id),
+                        "destination": str(order.destination_id), "recommendation": str(recommendation.pk)})
     return order, True
 
 
@@ -484,6 +488,10 @@ def decide_transfer(*, order_id, actor, decision, reason, request_id=""):
     order.save(update_fields=("status", "approved_at", "updated_at"))
     _event(order, actor=actor, event_type=f"{decision}", from_status=old_status, to_status=order.status,
            reason=reason.strip(), request_id=request_id)
+    from apps.audit.services import record_audit
+    record_audit(action="TRANSFER_" + decision, entity=order, actor=actor, request_id=request_id,
+                 before={"status": old_status}, after={"status": order.status}, reason=reason.strip(),
+                 approval_reference=str(order.pk))
     return order
 
 
@@ -529,6 +537,11 @@ def dispatch_transfer(*, order_id, actor, request_id=""):
     _event(order, actor=actor, event_type="DISPATCHED", from_status=TransferOrder.Status.PREPARING,
            to_status=order.status, metadata={"dispatchedQuantity": str(item.dispatched_quantity), "unit": item.unit},
            request_id=request_id)
+    from apps.audit.services import record_audit
+    record_audit(action="TRANSFER_DISPATCHED", entity=order, actor=actor, request_id=request_id,
+                 before={"status": TransferOrder.Status.PREPARING},
+                 after={"status": order.status, "quantity": str(item.dispatched_quantity), "unit": item.unit},
+                 approval_reference=str(order.pk))
     return order
 
 
@@ -576,6 +589,12 @@ def receive_transfer(*, order_id, actor, received_quantity, reason="", request_i
            metadata={"dispatchedQuantity": str(item.dispatched_quantity), "receivedQuantity": str(received),
                      "discrepancyQuantity": str(item.discrepancy_quantity), "unit": item.unit},
            request_id=request_id)
+    from apps.audit.services import record_audit
+    record_audit(action="TRANSFER_RECEIVED", entity=order, actor=actor, request_id=request_id,
+                 before={"status": TransferOrder.Status.IN_TRANSIT},
+                 after={"status": order.status, "dispatched": str(item.dispatched_quantity),
+                        "received": str(received), "unit": item.unit}, reason=reason.strip(),
+                 approval_reference=str(order.pk))
     return order
 
 

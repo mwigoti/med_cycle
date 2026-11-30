@@ -18,6 +18,7 @@ from apps.api.pagination import ApiPagination
 from apps.forecasting.expiry_services import expiry_risk_assessments
 from apps.forecasting.serializers import ExpiryRiskSerializer, PaginatedExpiryRiskSerializer
 from common.permissions import InventoryScopePermission
+from common.throttles import SensitiveRateThrottle
 
 from .models import Commodity, InventoryBatch, StockMovement
 from .serializers import (
@@ -290,6 +291,7 @@ class InventoryMovementsView(generics.ListAPIView):
 @extend_schema(request=StockMovementCreateSerializer, responses={201: StockMovementSerializer})
 class StockMovementCreateView(APIView):
     permission_classes = (InventoryScopePermission,)
+    throttle_classes = (SensitiveRateThrottle,)
     inventory_write = True
 
     def post(self, request):
@@ -311,7 +313,7 @@ class StockMovementCreateView(APIView):
             provenance=provenance, actor=request.user, source=source, occurred_at=data.get("occurredAt"),
             reason=data.get("reason", ""), reference_type=data.get("referenceType", ""),
             reference_id=data.get("referenceId"), idempotency_key=data.get("idempotencyKey"),
-            adjustment_direction=data.get("direction"),
+            adjustment_direction=data.get("direction"), request_id=getattr(request, "request_id", ""),
         )
         output = StockMovementSerializer(movement, context={"request": request})
         return Response(output.data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
@@ -322,6 +324,7 @@ class FefoIssueView(APIView):
     """Atomically issue across eligible lots in FEFO order."""
 
     permission_classes = (InventoryScopePermission,)
+    throttle_classes = (SensitiveRateThrottle,)
     inventory_write = True
 
     def post(self, request):

@@ -1,5 +1,8 @@
 from django.urls import path
-from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
+from apps.identity.auth_views import (ThrottledTokenBlacklistView, ThrottledTokenObtainPairView,
+                                      ThrottledTokenRefreshView)
+from apps.identity.api import (FacilityAssignmentCreateView, FacilityAssignmentRevokeView,
+                               RoleGrantListCreateView, UserListView)
 
 from apps.inventory.api import (
     BatchDetailView,
@@ -44,6 +47,9 @@ from apps.logistics.api import (ApproveTransferView, CancelTransferView, Dispatc
                                 TransferOrderListView, TransferTimelineView)
 from apps.simulation.api import SimulationCreateView, SimulationDetailView, SimulationResultsView
 from apps.sustainability.api import SustainabilityMetricsView, SustainabilitySummaryView, SustainabilityTrendsView
+from apps.data_management.api import (DataImportCreateView, DataImportDetailView, DataImportValidationView,
+                                     DataQualityIssueListView, DataQualitySummaryView,
+                                     DataSourceListView, DatasetProvenanceView)
 from .views import api_root, current_user
 
 app_name = "api"
@@ -51,9 +57,15 @@ app_name = "api"
 urlpatterns = [
     path("", api_root, name="api-root"),
     path("auth/me/", current_user, name="current-user"),
-    path("auth/token/", TokenObtainPairView.as_view(), name="token-obtain-pair"),
-    path("auth/token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
-    path("auth/token/blacklist/", TokenBlacklistView.as_view(), name="token-blacklist"),
+    path("auth/token/", ThrottledTokenObtainPairView.as_view(), name="token-obtain-pair"),
+    path("auth/token/refresh/", ThrottledTokenRefreshView.as_view(), name="token-refresh"),
+    path("auth/token/blacklist/", ThrottledTokenBlacklistView.as_view(), name="token-blacklist"),
+    path("identity/users/", UserListView.as_view(), name="identity-users"),
+    path("identity/role-grants/", RoleGrantListCreateView.as_view(), name="identity-role-grants"),
+    path("identity/role-grants/<uuid:pk>/", RoleGrantListCreateView.as_view(), name="identity-role-grant-detail"),
+    path("identity/facility-assignments/", FacilityAssignmentCreateView.as_view(), name="identity-facility-assignments"),
+    path("identity/facility-assignments/<uuid:pk>/", FacilityAssignmentRevokeView.as_view(),
+         name="identity-facility-assignment-detail"),
     path("commodities/", CommodityListView.as_view(), name="commodity-list"),
     path("facilities/<uuid:facility_id>/inventory/", FacilityInventoryView.as_view(), name="facility-inventory"),
     path("facilities/<uuid:facility_id>/inventory/<uuid:pk>/", FacilityBatchDetailView.as_view(),
@@ -121,4 +133,11 @@ urlpatterns = [
     path("sustainability/summary/", SustainabilitySummaryView.as_view(), name="sustainability-summary"),
     path("sustainability/metrics/", SustainabilityMetricsView.as_view(), name="sustainability-metrics"),
     path("sustainability/trends/", SustainabilityTrendsView.as_view(), name="sustainability-trends"),
+    path("data/sources/", DataSourceListView.as_view(), name="data-source-list"),
+    path("data/imports/", DataImportCreateView.as_view(), name="data-import-create"),
+    path("data/imports/<uuid:pk>/", DataImportDetailView.as_view(), name="data-import-detail"),
+    path("data/imports/<uuid:pk>/validation/", DataImportValidationView.as_view(), name="data-import-validation"),
+    path("data/quality/summary/", DataQualitySummaryView.as_view(), name="data-quality-summary"),
+    path("data/quality/issues/", DataQualityIssueListView.as_view(), name="data-quality-issues"),
+    path("data/provenance/", DatasetProvenanceView.as_view(), name="dataset-provenance"),
 ]

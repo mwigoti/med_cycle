@@ -27,6 +27,38 @@ class DataSource(UUIDTimestampedModel):
     class Meta:
         ordering = ("name",)
 
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        from urllib.parse import parse_qsl, urlsplit
+
+        if not isinstance(self.connection_config, dict):
+            raise ValidationError({"connection_config": "Connection configuration must be a JSON object."})
+        def check_config(value):
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    lower = str(key).lower()
+                    credential_key = any(token in lower for token in ("token", "password", "secret", "api_key"))
+                    if credential_key and (not lower.endswith(("_env", "_env_var")) or
+                                           not isinstance(child, str) or not child.strip()):
+                        raise ValidationError({"connection_config": "Store credential environment variable names, never secret values."})
+                    check_config(child)
+            elif isinstance(value, (list, tuple)):
+                for child in value:
+                    check_config(child)
+        check_config(self.connection_config)
+        if self.source_url:
+            parsed = urlsplit(self.source_url)
+            query_keys = {key.lower() for key, _ in parse_qsl(parsed.query, keep_blank_values=True)}
+            if parsed.username or parsed.password or any(
+                any(secret_word in key for secret_word in ("token", "password", "secret", "api_key", "access_key"))
+                for key in query_keys
+            ):
+                raise ValidationError({"source_url": "Do not store credentials in source URLs; use environment variables."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
     def __str__(self):
         return self.name
 

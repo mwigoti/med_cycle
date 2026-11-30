@@ -74,6 +74,8 @@ FORECAST_RUN_ROLES = {
     RoleGrant.Role.DATA_STEWARD,
     RoleGrant.Role.ANALYST,
     RoleGrant.Role.PLANNER,
+    RoleGrant.Role.NATIONAL_HEALTH_ADMIN,
+    RoleGrant.Role.PUBLIC_HEALTH_ANALYST,
 }
 
 
@@ -95,6 +97,8 @@ PRIORITISATION_RUN_ROLES = {
     RoleGrant.Role.DATA_STEWARD,
     RoleGrant.Role.ANALYST,
     RoleGrant.Role.PLANNER,
+    RoleGrant.Role.NATIONAL_HEALTH_ADMIN,
+    RoleGrant.Role.PUBLIC_HEALTH_ANALYST,
 }
 
 
@@ -114,6 +118,8 @@ OPTIMISATION_RUN_ROLES = {
     RoleGrant.Role.DATA_STEWARD,
     RoleGrant.Role.ANALYST,
     RoleGrant.Role.PLANNER,
+    RoleGrant.Role.NATIONAL_HEALTH_ADMIN,
+    RoleGrant.Role.PUBLIC_HEALTH_ANALYST,
 }
 
 
@@ -126,24 +132,48 @@ class OptimisationScopePermission(_ScopedReadPermission):
         return super().has_permission(request, view)
 
 
+DATA_MANAGEMENT_READ_ROLES = SENSITIVE_READ_ROLES | {RoleGrant.Role.PLANNER}
+DATA_MANAGEMENT_WRITE_ROLES = {
+    RoleGrant.Role.PLATFORM_ADMIN, RoleGrant.Role.COUNTRY_ADMIN, RoleGrant.Role.DATA_STEWARD,
+    RoleGrant.Role.NATIONAL_HEALTH_ADMIN,
+}
+
+
+class DataManagementPermission(_ScopedReadPermission):
+    allowed_roles = DATA_MANAGEMENT_READ_ROLES
+
+    def has_permission(self, request, view):
+        self.allowed_roles = (DATA_MANAGEMENT_WRITE_ROLES if request.method in ("POST", "PUT", "PATCH", "DELETE")
+                              else DATA_MANAGEMENT_READ_ROLES)
+        return super().has_permission(request, view)
+
+
 LOGISTICS_READ_ROLES = CAPACITY_READ_ROLES | {RoleGrant.Role.PLANNER, RoleGrant.Role.VIEWER}
 LOGISTICS_ROUTE_ROLES = {
     RoleGrant.Role.PLATFORM_ADMIN, RoleGrant.Role.COUNTRY_ADMIN, RoleGrant.Role.PLANNER,
     RoleGrant.Role.LOGISTICS_OPERATOR,
+    RoleGrant.Role.NATIONAL_HEALTH_ADMIN, RoleGrant.Role.COUNTY_STATE_HEALTH_OFFICER,
+    RoleGrant.Role.SUPPLY_CHAIN_OFFICER,
 }
 DISRUPTION_WRITE_ROLES = {
     RoleGrant.Role.PLATFORM_ADMIN, RoleGrant.Role.COUNTRY_ADMIN, RoleGrant.Role.DATA_STEWARD,
     RoleGrant.Role.LOGISTICS_OPERATOR,
+    RoleGrant.Role.NATIONAL_HEALTH_ADMIN, RoleGrant.Role.COUNTY_STATE_HEALTH_OFFICER,
+    RoleGrant.Role.SUPPLY_CHAIN_OFFICER,
 }
 DISRUPTION_VERIFY_ROLES = {
     RoleGrant.Role.PLATFORM_ADMIN, RoleGrant.Role.COUNTRY_ADMIN, RoleGrant.Role.DATA_STEWARD,
+    RoleGrant.Role.NATIONAL_HEALTH_ADMIN,
 }
 TRANSFER_CREATE_ROLES = {
     RoleGrant.Role.PLATFORM_ADMIN, RoleGrant.Role.COUNTRY_ADMIN, RoleGrant.Role.PLANNER,
     RoleGrant.Role.LOGISTICS_OPERATOR,
+    RoleGrant.Role.NATIONAL_HEALTH_ADMIN, RoleGrant.Role.COUNTY_STATE_HEALTH_OFFICER,
+    RoleGrant.Role.SUPPLY_CHAIN_OFFICER,
 }
-TRANSFER_APPROVAL_ROLES = {RoleGrant.Role.TRANSFER_APPROVER}
-TRANSFER_EXECUTION_ROLES = {RoleGrant.Role.LOGISTICS_OPERATOR}
+TRANSFER_APPROVAL_ROLES = {RoleGrant.Role.TRANSFER_APPROVER, RoleGrant.Role.NATIONAL_HEALTH_ADMIN,
+                           RoleGrant.Role.COUNTY_STATE_HEALTH_OFFICER}
+TRANSFER_EXECUTION_ROLES = {RoleGrant.Role.LOGISTICS_OPERATOR, RoleGrant.Role.SUPPLY_CHAIN_OFFICER}
 
 
 class LogisticsScopePermission(_ScopedReadPermission):

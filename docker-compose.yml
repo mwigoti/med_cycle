@@ -54,6 +54,8 @@ services:
     command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--access-logfile", "-", "--error-logfile", "-"]
     ports:
       - "8000:8000"
+    volumes:
+      - media_data:/app/media
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -69,6 +71,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
     command: ["celery", "-A", "config", "worker", "--loglevel=INFO"]
+    volumes:
+      - media_data:/app/media
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -97,3 +101,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  media_data:

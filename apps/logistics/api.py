@@ -20,6 +20,7 @@ from common.exceptions import StockConflict
 from common.permissions import (DISRUPTION_VERIFY_ROLES, DISRUPTION_WRITE_ROLES, LOGISTICS_READ_ROLES, LOGISTICS_ROUTE_ROLES,
                                 TRANSFER_APPROVAL_ROLES, TRANSFER_CREATE_ROLES, TRANSFER_EXECUTION_ROLES,
                                 LogisticsScopePermission)
+from common.throttles import SensitiveRateThrottle
 
 from .models import (ApprovalRecord, RoadDisruption, RoadDisruptionReviewRecord, RouteAssessment, TransferEvent, TransferOrder,
                      TransportRoute)
@@ -300,6 +301,7 @@ class SubmitTransferView(TransferActionView):
 class ApproveTransferView(TransferActionView):
     service = decide_transfer
     required_roles = TRANSFER_APPROVAL_ROLES
+    throttle_classes = (SensitiveRateThrottle,)
 
     @extend_schema(request=ReviewSerializer, responses={200: TransferOrderSerializer})
     def post(self, request, pk):
