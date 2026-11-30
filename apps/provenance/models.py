@@ -14,6 +14,14 @@ class DataSource(UUIDTimestampedModel):
     source_type = models.CharField(max_length=20, choices=SourceType.choices)
     owner = models.CharField(max_length=180, blank=True)
     licence = models.CharField(max_length=240, blank=True)
+    country = models.ForeignKey("geography.Country", null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="data_sources")
+    dataset = models.CharField(max_length=120, blank=True)
+    adapter_code = models.CharField(max_length=100, blank=True)
+    source_url = models.URLField(max_length=500, blank=True)
+    source_reference = models.CharField(max_length=240, blank=True)
+    connection_config = models.JSONField(default=dict, blank=True,
+                                         help_text="Non-secret settings; store environment variable names, never credentials.")
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -29,6 +37,8 @@ class ProvenanceRecord(UUIDTimestampedModel):
         ESTIMATED = "ESTIMATED", "Estimated"
         VERIFIED = "VERIFIED", "Verified"
         PUBLIC_SOURCE = "PUBLIC_SOURCE", "Public source"
+        PARTNER = "PARTNER", "Partner source"
+        INTERNAL = "INTERNAL", "Internal source"
 
     origin = models.CharField(max_length=20, choices=Origin.choices)
     source = models.ForeignKey(

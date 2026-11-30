@@ -1,0 +1,21 @@
+# Simulation and sustainability methodology
+
+## What-if simulation
+
+Simulation runs preserve the requester's authorized facility scope when accepted. The Celery worker then freezes a facility-level JSON snapshot before calculating outcomes and uses only that snapshot for the calculation. It writes results to the simulation run; it does not create or update inventory batches, stock movements, transfer orders, or transfer items. The snapshot combines current available inventory and inbound commitments due within the horizon with observed issue movements over the selected baseline period. Demand is extrapolated linearly over the baseline period length. A scenario parameter may adjust demand, supplier arrivals, cold-chain losses, depletion, or route accessibility. Combined scenarios apply the listed disruptions together. These are deterministic scenario calculations, not validated forecasts or operational recommendations.
+
+All output quantities are labelled illustrative estimates. Aggregate quantity metrics also provide `quantities_by_unit` because commodities may use different units. Transport cost uses sourced route cost-per-unit when available; missing values are treated as zero and should be interpreted as unavailable rather than free transport. Route accessibility is based on the latest assessed route when present, and otherwise marked assumed accessible. Unknown accessibility remains separately reported. Priority is a transparent shortage-plus-expiry-risk score, not a clinical triage score. Redistribution requirement is the modeled shortage quantity; it does not assert that a donor facility or feasible transfer exists.
+
+## Sustainability
+
+The summary separates expiry-risk opportunity, modelled opportunity estimate, approved transfer quantity, received transfer quantity, and evidence-backed verified waste prevention. Expiry risk identifies stock that may expire within 90 days. It is not counted as prevented waste. An approved transfer remains approved until the transfer record reaches `RECEIVED`; approval alone is not completion. Completed recovery counts recorded received quantities. Verified waste prevention requires a separate `VerifiedWastePrevention` record linked one-to-one to a received transfer item, with quantity bounded by the received quantity and an evidence reference.
+
+The illustrative modelled estimate is 50% of identified expiry-risk quantity, assuming timely action; this is a scenario assumption, not verified prevention. Potential procurement avoided is calculated only for verified waste prevention and only where a latest verified commodity price is available: `verified quantity × verified unit price`. The figure is potential and does not establish that a future purchase was actually cancelled.
+
+Transport burden is reported as vehicle-kilometres using route distance per transfer item. Where a single shipment contains several item lines, this can overcount vehicle distance; shipment-level route/trip records are needed to remove that limitation. Illustrative transport emissions use `0.1 kg CO2e / vehicle-km`. This generic factor is a placeholder pending country- and fleet-specific fuel, vehicle, load, and emissions data. No net climate benefit is claimed: the API reports transport emissions separately because product mass, load factors, and the counterfactual procurement transport are not available to calculate a defensible net value.
+
+Transfer item identifiers provide the deduplication key: each item contributes at most once to completed transfer quantities and can have at most one waste-prevention verification. Quantity totals are accompanied by per-unit breakdowns so doses, kilograms, and other units are not mistaken as interchangeable. Procurement values are kept separate by currency when no country filter is supplied. Trends group received quantities and verified prevention by receipt or verification month respectively. Reporting periods do not create new copies of quantities.
+
+## Reproducibility
+
+`tests/test_simulation_engine.py` contains fixed synthetic facility and commodity inputs. The pure simulation engine uses no random sampling, so identical snapshots, model versions, and parameters produce identical results. Synthetic quantities and example facility names are illustrative and are not operational data.

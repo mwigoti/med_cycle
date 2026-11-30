@@ -11,3 +11,4 @@ psycopg[binary]==3.2.12
 python-json-logger==3.3.0
 redis==5.2.1
 ortools==9.14.6206
+networkx==3.5

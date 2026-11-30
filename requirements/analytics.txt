@@ -2,5 +2,4 @@
 
 # Optional, pinned analytical dependencies for the future engines/ packages.
 geopandas==1.1.2
-networkx==3.5
 shapely==2.1.2

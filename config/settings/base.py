@@ -32,6 +32,9 @@ INSTALLED_APPS = [
     "apps.forecasting.apps.ForecastingConfig",
     "apps.prioritisation.apps.PrioritisationConfig",
     "apps.optimisation.apps.OptimisationConfig",
+    "apps.logistics.apps.LogisticsConfig",
+    "apps.simulation.apps.SimulationConfig",
+    "apps.sustainability.apps.SustainabilityConfig",
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "django_filters",
@@ -138,6 +141,11 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
+
+# Road routing is opt-in. An empty URL means no network route provider is configured.
+OSRM_BASE_URL = env.str("OSRM_BASE_URL", default="").rstrip("/")
+OSRM_PROFILE = env.str("OSRM_PROFILE", default="driving")
+OSRM_TIMEOUT_SECONDS = env.float("OSRM_TIMEOUT_SECONDS", default=12.0)
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30 * 60
 CELERY_TASK_SOFT_TIME_LIMIT = 25 * 60

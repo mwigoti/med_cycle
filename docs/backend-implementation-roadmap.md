@@ -157,7 +157,7 @@
 4. Integrate catalog/inventory, replace stale static batch dates and separate facility records from stock records.
 5. Integrate dashboard and dated trend endpoints; remove static KPI figures and ensure response denominators/freshness are displayed.
 6. Add async job polling for forecast/priority/optimization/scenario; link results to immutable run IDs.
-7. Add authenticated role/scope-aware UI and transfer workflow only when server permissions and approval policy are live.
+7. Add authenticated role/scope-aware UI for route assessment and transfer workflow; production activation remains gated on local approval policy, source contracts and operator training.
 8. Keep the frontend demo fallback visibly labelled `SIMULATED`; never silently fall back to demo records when an API call fails.
 
 ## Cross-cutting verification gates

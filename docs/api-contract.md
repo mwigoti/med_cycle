@@ -1,6 +1,6 @@
 # MedCycle API contract
 
-**Status:** partially implemented. The foundation, inventory, surveillance, capacity, demand forecasting, expiry-risk, GHRPI and resource-optimisation routes are implemented. Transfer workflow, dashboard aggregates, route ingestion and other future routes remain proposals; UUIDs in examples are schema placeholders, not live records.
+**Status:** partially implemented. The foundation, inventory, surveillance, capacity, demand forecasting, expiry-risk, GHRPI, resource optimisation, logistics route assessment, road disruption verification and transfer lifecycle routes are implemented. Dashboard aggregates and other future routes remain proposals; UUIDs in examples are schema placeholders, not live records.
 
 ## 1. Conventions
 
@@ -170,17 +170,25 @@ Job state values: `queued`, `running`, `succeeded`, `failed`, `cancel_requested`
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/v1/transfers/` | List transfers by country, area and workflow state |
-| `POST /api/v1/transfers/` | Create a proposed transfer from an eligible recommendation or validated manual plan |
+| `POST /api/v1/transfers/create/` | Create an idempotent draft from a persisted optimisation recommendation |
 | `GET /api/v1/transfers/{id}/` | Transfer lines, state and history |
-| `POST /api/v1/transfers/{id}/approve/` | Approve/reject as an authorized independent approver |
-| `POST /api/v1/transfers/{id}/dispatch/` | Record a dispatch event from an authorized user/system |
-| `POST /api/v1/transfers/{id}/receive/` | Confirm receipt, quantities and evidence |
+| `POST /api/v1/transfers/{id}/submit/` | Submit a draft for approval |
+| `POST /api/v1/transfers/{id}/approve/` | Approve as an authorized independent approver and reserve stock |
+| `POST /api/v1/transfers/{id}/reject/` | Reject with a required reason |
+| `POST /api/v1/transfers/{id}/prepare/` | Record preparation start |
+| `POST /api/v1/transfers/{id}/dispatch/` | Record authorized dispatch and stock-out movement |
+| `POST /api/v1/transfers/{id}/receive/` | Confirm received quantity and report discrepancy |
 | `POST /api/v1/transfers/{id}/cancel/` | Cancel with reason under transition rules |
-| `GET /api/v1/routes/estimate/` | Estimate route using available licensed network version, with method and uncertainty |
+| `GET /api/v1/transfers/{id}/timeline/` | Read ordered transfer events and approval decisions |
+| `POST /api/v1/logistics/route-assessments/` | Start asynchronous OSRM-compatible route assessment |
+| `GET /api/v1/logistics/route-assessments/{id}/` | Poll assessment and alternatives |
+| `GET /api/v1/logistics/routes/{id}/geojson/` | Read bounded GeoJSON for MapLibre |
 | `GET /api/v1/logistics/disruptions/` | Current authorized route disruption/context layer |
+| `POST /api/v1/logistics/disruptions/create/` | Submit a new, unverified disruption report |
+| `POST /api/v1/logistics/disruptions/{id}/review/` | Confirm or reject a reported disruption with audit |
 | `GET /api/v1/sustainability/summary/` | Modelled estimates and verified outcomes as separate metric series |
 
-Creating or approving a recommendation never dispatches stock. Approval, dispatch and receipt are separate auditable transitions. Transfer writes require an `If-Match`/version or equivalent optimistic-lock token to prevent concurrent state changes. Sustainability reports distinguish `ESTIMATED` potential from verified outcomes and state transport assumptions/method versions.
+Creating or approving a recommendation never dispatches stock. Transfer review, preparation, dispatch and receipt are separate auditable transitions. Approving an order reserves inventory in a transaction; dispatch and receipt require separate authorized user actions. Row locks, state validation and deterministic movement idempotency keys prevent duplicate approval/execution. Sustainability reports distinguish `ESTIMATED` potential from verified outcomes and state transport assumptions/method versions.
 
 ## 8. Error format
 
@@ -244,6 +252,12 @@ The model version, provisional weights, indicator contributions, missing reasons
 
 The implemented routes are `POST /api/v1/optimisation/runs/`, `GET /api/v1/optimisation/runs/{id}/`, `GET /api/v1/optimisation/recommendations/`, `GET /api/v1/optimisation/recommendations/{id}/` and `POST /api/v1/optimisation/recommendations/{id}/compare/`. Runs are Celery-backed and persist a solver status, model/objective versions, policy assumptions, data cutoff, input snapshot, recommendations and metrics. Recommendation reads require the caller's scope to cover both facilities. The compare action reports the saved optimiser result against the nearest-feasible-surplus baseline.
 
-The optimiser currently runs one commodity at a time. It requires an explicit country/commodity transfer policy, sufficient non-stockout consumption history, eligible batch stock, fresh compatible receiving capacity, and a sourced route estimate. Missing route, demand, storage or cost evidence is reported as unavailable or failed; the service does not synthesize routes or treat unknown cost as zero. Recommendations have `advisoryOnly: true` and `approvalRequired: true`; this API has no approval, reservation or execution endpoint.
+The optimiser currently runs one commodity at a time. It requires an explicit country/commodity transfer policy, sufficient non-stockout consumption history, eligible batch stock, fresh compatible receiving capacity, and a sourced route estimate. Missing route, demand, storage or cost evidence is reported as unavailable or failed; the service does not synthesize routes or treat unknown cost as zero. Recommendations have `advisoryOnly: true` and `approvalRequired: true`. Transfer APIs create a separate auditable workflow, revalidate data at approval, and never approve or execute automatically.
 
 See [resource optimisation methodology and limitations](optimisation-engine.md) and the generated [OpenAPI schema](openapi-medcycle.yaml).
+
+## 14. Logistics and transfer API implementation
+
+OSRM-compatible routing is optional and Celery-backed. No road distance/time is invented when routing is absent. A caller can explicitly allow a straight-line approximation; it is labeled, has no travel-time estimate, and cannot be used as dispatch route evidence. Confirmed disruptions block intersecting route alternatives; flood exposure remains a separate contextual layer. Disruption submissions are `REPORTED` until a scoped reviewer confirms/rejects them.
+
+Transfer creation only accepts a persisted optimization recommendation. The transfer API requires maker-checker approval, reserves inventory only after revalidating current policy, source surplus, destination need, expiry, receiving capacity, storage and cold-chain constraints, then requires independent logistics-operator preparation, dispatch and receipt actions. See [logistics routing and transfer workflow](logistics-transfer-integration.md) for payload examples, job states, role requirements and discrepancy handling.

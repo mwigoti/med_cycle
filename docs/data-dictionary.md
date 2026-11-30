@@ -158,7 +158,7 @@ Signal classifications are `REPORTED`, `VERIFIED`, `UNDER_REVIEW`, `REJECTED`, a
 
 **Analysis job:** `queued` → `running` → `succeeded` or `failed`; `cancel_requested` → `cancelled` where supported. Job state is task execution, not solver feasibility.
 
-**Transfer:** `proposed` → `approved` → `in_transit` → `received`; terminal alternatives include `rejected` and `cancelled`. Allowed transitions depend on role, policy, current state and evidence. Only transfer event records establish that action occurred.
+**Transfer:** `DRAFT` → `PENDING_APPROVAL` → `APPROVED` → `PREPARING` → `IN_TRANSIT` → `RECEIVED`; terminal alternatives include `REJECTED` and `CANCELLED`. Only transfer event records establish that action occurred. Approval and execution are separate authorized actions.
 
 ## 9. Data formats and validation
 
@@ -169,3 +169,23 @@ Signal classifications are `REPORTED`, `VERIFIED`, `UNDER_REVIEW`, `REJECTED`, a
 - Mark stale data explicitly from configured expected reporting cadence. Do not rewrite observation timestamps to ingestion time.
 - Preserve raw source values where rights and retention policy permit; retain transformation version and normalized value.
 - Keep decimal precision appropriate to product unit and currency scale; never use JavaScript/JSON floating-point assumptions for server calculations.
+
+## 10. Logistics and transfer fields
+
+| Entity/field | Type | Meaning / invariant |
+| --- | --- | --- |
+| `routeAssessment.status` | enum | `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`; independent of provider result |
+| `routeAssessment.method` | enum | `OSRM` for sourced road routing or `STRAIGHT_LINE_APPROX`; approximation is never represented as a road route |
+| `transportRoute.geometry` | GeoJSON `LineString` | WGS84 geometry in `[longitude, latitude]`; null if no validated route geometry exists |
+| `transportRoute.distanceKm` | decimal string/null | OSRM route length or explicitly approximate straight-line length, interpreted with `method` |
+| `transportRoute.estimatedTravelTimeMinutes` | decimal string/null | OSRM-provided duration only; null when no routed travel time is available |
+| `transportRoute.accessibility` | enum | `ACCESSIBLE`, `BLOCKED`, `UNKNOWN`; confirmed disruption blocks, hazard exposure annotates only |
+| `transportRoute.provenanceId` | UUID/null | Estimated route provenance with provider version or explicit approximation method; null only for legacy rows |
+| `routeAssessment.isolationRisk` | enum | `POTENTIAL` means no assessed alternative passed disruption checks; it does not prove whole-network isolation |
+| `roadDisruption.kind` | enum | Road closure, inaccessible bridge, weather disruption, flood exposure/disruption, or other |
+| `roadDisruption.verification` | enum | New reports are `REPORTED`; authorized review moves once to `CONFIRMED` or `REJECTED` |
+| `roadDisruption.isHazardExposure` | boolean | Contextual hazard geometry; never used alone as confirmed road closure |
+| `transferItem.requestedQuantity/approvedQuantity` | decimal strings + unit | Approval binds the reviewed quantity; source reservations use inventory movement history |
+| `transferItem.dispatchedQuantity/receivedQuantity` | decimal strings + unit | Receipt may be below dispatch; `discrepancyQuantity` records the difference and requires an explanation |
+| `transferOrder.assumptionsSnapshot` | versioned JSON | Recommendation/model, batch, source/destination, route assumptions, quantity, expiry and advisory-only flag reviewed at approval |
+| `transferEvent` | append-only event | Actor, state change, reason, request ID, metadata and timestamp for every transition |

@@ -1,11 +1,11 @@
 # MedCycle backend architecture
 
-**Status:** architecture specification; the project foundation, inventory, surveillance, facility capacity, baseline forecasting and expiry-risk slices are implemented. Other domains and live integrations remain planned.
+**Status:** architecture specification; the foundation, inventory, surveillance, facility capacity, forecasting, prioritisation, optimisation, logistics routes and transfer workflow slices are implemented. Live integrations and policy validation remain planned.
 **Decision:** modular monolith built with Django 5.2 LTS, Django REST Framework, PostgreSQL/PostGIS, GeoDjango, Celery/Redis, JWT, and `drf-spectacular`. Analytical engines are separate Python packages within the repository and execute through application services or Celery workers.
 
 ## 1. Scope and constraints
 
-The backend serves the existing React frontend at `src/App.tsx`, `src/data.ts`, and `src/MapView.tsx`. The repository now contains the Django project, migrations, scoped API services and domain slices described in the integration documents. Live data imports, validated forecasting models and operational transfer workflows remain unconfigured. `API_CONTRACT.md` is a frontend-era sketch; the versioned OpenAPI document is generated from implemented routes.
+The backend serves the existing React frontend at `src/App.tsx`, `src/data.ts`, and `src/MapView.tsx`. The repository contains the Django project, migrations, scoped API services and domain slices described in the integration documents. Live data imports, validated forecasting models, configured road routing and authorized operational policy remain unconfigured. `API_CONTRACT.md` is a frontend-era sketch; the versioned OpenAPI document is generated from implemented routes.
 
 Backend records must not be seeded from the frontend's sample records as though they were operational observations. Every incoming or derived record must retain provenance, data freshness, and quality context. The API must never claim a transfer was completed merely because an optimisation returned a candidate.
 
@@ -21,7 +21,7 @@ Backend records must not be seeded from the frontend's sample records as though 
 | Authentication | JWT access and rotating refresh tokens using a maintained DRF-compatible JWT package (SimpleJWT is the default candidate) |
 | OpenAPI | drf-spectacular, generated from DRF serializers and views; validate schema in CI |
 | Optimisation | OR-Tools behind a pure Python optimisation engine package |
-| Geospatial processing | GeoPandas, Shapely and NetworkX in isolated analytical workers; PostGIS remains authoritative for persisted spatial data and query filtering |
+| Geospatial processing | PostGIS remains authoritative for persisted spatial data/query filtering; NetworkX ranks sourced route alternatives in `engines/logistics/`; GeoPandas/Shapely remain optional worker tools |
 | Files | Object storage for source files, large boundary/road datasets and generated exports; persist checksums and provenance in PostgreSQL |
 
 Django 5.2 is an LTS release, with security support for at least three years from its April 2025 release. Pin the latest 5.2 patch, lock all Python dependencies, and review the framework upgrade plan before Django 5.2 security support ends. See the [Django 5.2 release notes](https://docs.djangoproject.com/en/5.2/releases/5.2/) and [GeoDjango database API](https://docs.djangoproject.com/en/5.2/ref/contrib/gis/db-api/).
@@ -47,8 +47,7 @@ backend/
     forecasting/                forecast jobs, series and model metadata
     prioritisation/              explainable priority runs and factor contributions
     optimisation/                runs, candidates, feasibility checks and alternatives
-    transfers/                   proposed transfer workflow and audit history
-    logistics/                   routes, disruptions, travel estimates
+    logistics/                   routes, disruptions, transfer orders and audit history
     sustainability/              modelled estimates and verified outcomes
     scenarios/                   what-if inputs and isolated outputs
     data_quality/                import status, freshness and completeness summaries
@@ -58,7 +57,7 @@ backend/
     forecasting/                 pure forecast functions and model adapters
     prioritisation/              GHRPI calculation and explanation
     optimisation/                OR-Tools formulation and feasibility validation
-    geospatial/                  GeoPandas/Shapely/NetworkX processing adapters
+    logistics/                   NetworkX route-alternative graph ranking
   tests/
 ```
 
@@ -97,7 +96,7 @@ OR-Tools CP-SAT uses integer-valued constraints. Convert monetary and fractional
 
 ### Geospatial
 
-PostGIS is authoritative for geometry persistence, spatial filters, administrative containment and API map queries. Worker-side GeoPandas/Shapely transformations must validate CRS and geometry validity, record software/dataset versions, and not silently repair or simplify source geometry. NetworkX is suitable for graph analysis once road-network licensing, topology and routing accuracy are established; it is not a source of live road conditions.
+PostGIS is authoritative for geometry persistence, spatial filters, administrative containment and API map queries. Worker-side GeoPandas/Shapely transformations must validate CRS and geometry validity, record software/dataset versions, and not silently repair or simplify source geometry. NetworkX currently ranks alternatives returned by a configured road router; it does not build a complete country road graph or source live road conditions. Road data licensing and routing accuracy still require owner validation.
 
 ### Forecasting, prioritisation and scenarios
 

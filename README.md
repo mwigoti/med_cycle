@@ -43,7 +43,7 @@ These documents describe the modular-monolith backend and the current frontend i
 
 ## Backend foundation
 
-The Django backend is a modular monolith with inventory, surveillance, facility capacity, and baseline demand forecasting domains. Live operational data imports and validated procurement decision models are not configured.
+The Django backend is a modular monolith with inventory, surveillance, facility capacity, forecasting, prioritisation, resource optimisation, logistics routing, and an auditable stock-transfer workflow. Live operational data imports and validated procurement decision models are not configured.
 
 ### Run with Docker Compose
 
@@ -73,7 +73,7 @@ The test database uses the PostGIS-enabled `template_postgis` database created b
 - `config.settings.production`: secure cookies/headers, explicit hosts and CORS origins, and required secret key.
 - `requirements/base.txt`: pinned runtime dependencies.
 - `requirements/dev.txt`: runtime plus pinned test dependencies.
-- `requirements/analytics.txt`: optional pinned GeoPandas, Shapely, NetworkX and OR-Tools dependencies for future engines.
+- `requirements/analytics.txt`: optional pinned GeoPandas and Shapely dependencies for future spatial processing.
 
 The backend uses Django 5.2 LTS and Python 3.12. Django 5.2 supports Python 3.10–3.14; 3.12 is selected as the baseline while GeoDjango native-library compatibility is validated. See the [official Django 5.2 release notes](https://docs.djangoproject.com/en/5.2/releases/5.2/).
 

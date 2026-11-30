@@ -1134,6 +1134,155 @@ paths:
               schema:
                 $ref: '#/components/schemas/InventorySummaryResponse'
           description: ''
+  /api/v1/logistics/disruptions/:
+    get:
+      operationId: v1_logistics_disruptions_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRoadDisruptionList'
+          description: ''
+  /api/v1/logistics/disruptions/{id}/review/:
+    post:
+      operationId: v1_logistics_disruptions_review_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisruptionReviewRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadDisruption'
+          description: ''
+  /api/v1/logistics/disruptions/create/:
+    post:
+      operationId: v1_logistics_disruptions_create_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoadDisruptionCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadDisruption'
+          description: ''
+  /api/v1/logistics/route-assessments/:
+    post:
+      operationId: v1_logistics_route_assessments_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteAssessmentCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteAssessment'
+          description: ''
+  /api/v1/logistics/route-assessments/{id}/:
+    get:
+      operationId: v1_logistics_route_assessments_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteAssessment'
+          description: ''
+  /api/v1/logistics/routes/{id}/geojson/:
+    get:
+      operationId: v1_logistics_routes_geojson_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/optimisation/recommendations/:
     get:
       operationId: v1_optimisation_recommendations_list
@@ -1909,6 +2058,278 @@ paths:
               schema:
                 $ref: '#/components/schemas/VerificationSummaryResponse'
           description: ''
+  /api/v1/transfers/:
+    get:
+      operationId: v1_transfers_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTransferOrderList'
+          description: ''
+  /api/v1/transfers/{id}/:
+    get:
+      operationId: v1_transfers_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+          description: ''
+  /api/v1/transfers/{id}/approve/:
+    post:
+      operationId: v1_transfers_approve_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+          description: ''
+  /api/v1/transfers/{id}/cancel/:
+    post:
+      operationId: v1_transfers_cancel_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+          description: ''
+  /api/v1/transfers/{id}/dispatch/:
+    post:
+      operationId: v1_transfers_dispatch_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+          description: ''
+  /api/v1/transfers/{id}/prepare/:
+    post:
+      operationId: v1_transfers_prepare_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+          description: ''
+  /api/v1/transfers/{id}/receive/:
+    post:
+      operationId: v1_transfers_receive_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+          description: ''
+  /api/v1/transfers/{id}/reject/:
+    post:
+      operationId: v1_transfers_reject_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+          description: ''
+  /api/v1/transfers/{id}/submit/:
+    post:
+      operationId: v1_transfers_submit_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+          description: ''
+  /api/v1/transfers/{id}/timeline/:
+    get:
+      operationId: v1_transfers_timeline_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferTimeline'
+          description: ''
+  /api/v1/transfers/create/:
+    post:
+      operationId: v1_transfers_create_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+          description: ''
 components:
   schemas:
     ApiRoot:
@@ -1921,6 +2342,35 @@ components:
       required:
       - service
       - version
+    ApprovalRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        decision:
+          $ref: '#/components/schemas/DecisionEnum'
+        actorId:
+          type: string
+          format: uuid
+          readOnly: true
+        reason:
+          type: string
+        reviewed_assumptions: {}
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actorId
+      - created_at
+      - decision
+      - id
+      - reason
+    BlankEnum:
+      enum:
+      - ''
     Commodity:
       type: object
       properties:
@@ -2034,6 +2484,14 @@ components:
       - id
       - isStaff
       - username
+    DecisionEnum:
+      enum:
+      - APPROVED
+      - REJECTED
+      type: string
+      description: |-
+        * `APPROVED` - Approved
+        * `REJECTED` - Rejected
     DirectionEnum:
       enum:
       - INCREASE
@@ -2215,6 +2673,26 @@ components:
       - reportingPeriodId
       - signalCount
       - startDate
+    DisruptionReviewRequest:
+      type: object
+      properties:
+        verification:
+          $ref: '#/components/schemas/DisruptionReviewVerificationEnum'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1200
+      required:
+      - reason
+      - verification
+    DisruptionReviewVerificationEnum:
+      enum:
+      - CONFIRMED
+      - REJECTED
+      type: string
+      description: |-
+        * `CONFIRMED` - CONFIRMED
+        * `REJECTED` - REJECTED
     ExpiryRisk:
       type: object
       properties:
@@ -2594,6 +3072,16 @@ components:
       - facilityId
       - provenanceId
       - quantity
+    ForecastCreateMethodEnum:
+      enum:
+      - AUTO
+      - MOVING_AVERAGE
+      - SEASONAL
+      type: string
+      description: |-
+        * `AUTO` - Automatic baseline/seasonal selection
+        * `MOVING_AVERAGE` - Moving average
+        * `SEASONAL` - Optional seasonal baseline
     ForecastCreateRequest:
       type: object
       properties:
@@ -2613,7 +3101,7 @@ components:
           minimum: 1
         method:
           allOf:
-          - $ref: '#/components/schemas/MethodEnum'
+          - $ref: '#/components/schemas/ForecastCreateMethodEnum'
           default: AUTO
       required:
       - commodityId
@@ -2686,7 +3174,7 @@ components:
           type: string
           readOnly: true
         status:
-          $ref: '#/components/schemas/StatusEnum'
+          $ref: '#/components/schemas/StatusFa2Enum'
         horizonDays:
           type: integer
           readOnly: true
@@ -3027,16 +3515,22 @@ components:
       - next
       - previous
       - results
-    MethodEnum:
+    KindEnum:
       enum:
-      - AUTO
-      - MOVING_AVERAGE
-      - SEASONAL
+      - ROAD_CLOSURE
+      - BRIDGE_INACCESSIBLE
+      - WEATHER_DISRUPTION
+      - FLOOD_EXPOSURE
+      - FLOOD_DISRUPTION
+      - OTHER
       type: string
       description: |-
-        * `AUTO` - Automatic baseline/seasonal selection
-        * `MOVING_AVERAGE` - Moving average
-        * `SEASONAL` - Optional seasonal baseline
+        * `ROAD_CLOSURE` - Road closure
+        * `BRIDGE_INACCESSIBLE` - Inaccessible bridge
+        * `WEATHER_DISRUPTION` - Weather-related disruption
+        * `FLOOD_EXPOSURE` - Flood exposure
+        * `FLOOD_DISRUPTION` - Flood-related road disruption
+        * `OTHER` - Other
     MovementTypeEnum:
       enum:
       - RECEIPT
@@ -3088,7 +3582,7 @@ components:
           type: integer
           readOnly: true
         status:
-          $ref: '#/components/schemas/StatusEnum'
+          $ref: '#/components/schemas/StatusFa2Enum'
         solverStatus:
           type: string
           readOnly: true
@@ -3463,6 +3957,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Recommendation'
+    PaginatedRoadDisruptionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoadDisruption'
     PaginatedStockMovementList:
       type: object
       required:
@@ -3509,6 +4026,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StorageCapacity'
+    PaginatedTransferOrderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferOrder'
     PriorityRun:
       type: object
       properties:
@@ -3541,7 +4081,7 @@ components:
           format: uuid
           readOnly: true
         status:
-          $ref: '#/components/schemas/StatusEnum'
+          $ref: '#/components/schemas/StatusFa2Enum'
         modelVersion:
           type: string
           readOnly: true
@@ -3733,6 +4273,18 @@ components:
       - targetName
       - targetType
       - weightConfiguration
+    ReceiptRequest:
+      type: object
+      properties:
+        receivedQuantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        reason:
+          type: string
+          maxLength: 1200
+      required:
+      - receivedQuantity
     Recommendation:
       type: object
       properties:
@@ -3969,6 +4521,244 @@ components:
       - id
       - periodType
       - startDate
+    ReviewRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1200
+      required:
+      - reason
+    RoadDisruption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        administrativeAreaId:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        verification:
+          $ref: '#/components/schemas/RoadDisruptionVerificationEnum'
+        geometry:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        title:
+          type: string
+          maxLength: 180
+        description:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        reported_at:
+          type: string
+          format: date-time
+        source_reference:
+          type: string
+          maxLength: 180
+        provenanceId:
+          type: string
+          format: uuid
+          readOnly: true
+        is_active:
+          type: boolean
+        isHazardExposure:
+          type: boolean
+          readOnly: true
+        isConfirmedDisruption:
+          type: boolean
+          readOnly: true
+      required:
+      - administrativeAreaId
+      - countryCode
+      - geometry
+      - id
+      - isConfirmedDisruption
+      - isHazardExposure
+      - kind
+      - provenanceId
+      - reported_at
+      - starts_at
+      - title
+    RoadDisruptionCreateRequest:
+      type: object
+      properties:
+        countryCode:
+          type: string
+          minLength: 2
+          maxLength: 2
+        administrativeAreaId:
+          type: string
+          format: uuid
+          nullable: true
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        geometry: {}
+        title:
+          type: string
+          minLength: 1
+          maxLength: 180
+        description:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+        sourceReference:
+          type: string
+          maxLength: 180
+        provenanceId:
+          type: string
+          format: uuid
+      required:
+      - countryCode
+      - geometry
+      - kind
+      - provenanceId
+      - startsAt
+      - title
+    RoadDisruptionVerificationEnum:
+      enum:
+      - REPORTED
+      - CONFIRMED
+      - REJECTED
+      type: string
+      description: |-
+        * `REPORTED` - Reported
+        * `CONFIRMED` - Confirmed
+        * `REJECTED` - Rejected
+    RouteAssessment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        originFacilityId:
+          type: string
+          format: uuid
+          readOnly: true
+        destinationFacilityId:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/StatusFa2Enum'
+        method:
+          oneOf:
+          - $ref: '#/components/schemas/RouteAssessmentMethodEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        profile:
+          type: string
+          maxLength: 40
+        alternative_count:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        allow_straight_line_approximation:
+          type: boolean
+        selectedRoute:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        isolationRisk:
+          type: string
+          readOnly: true
+        taskId:
+          type: string
+          readOnly: true
+        provider_version:
+          type: string
+          maxLength: 100
+        warnings: {}
+        error_code:
+          type: string
+          maxLength: 80
+        error_message:
+          type: string
+          maxLength: 400
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        alternativeRoutes:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - alternativeRoutes
+      - countryCode
+      - created_at
+      - destinationFacilityId
+      - id
+      - isolationRisk
+      - originFacilityId
+      - selectedRoute
+      - taskId
+    RouteAssessmentCreateRequest:
+      type: object
+      properties:
+        originFacilityId:
+          type: string
+          format: uuid
+        destinationFacilityId:
+          type: string
+          format: uuid
+        profile:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]{1,40}$
+        alternatives:
+          type: integer
+          maximum: 5
+          minimum: 0
+          default: 2
+        allowApproximation:
+          type: boolean
+          default: false
+      required:
+      - destinationFacilityId
+      - originFacilityId
+    RouteAssessmentMethodEnum:
+      enum:
+      - OSRM
+      - STRAIGHT_LINE_APPROX
+      type: string
+      description: |-
+        * `OSRM` - Road network routing
+        * `STRAIGHT_LINE_APPROX` - Straight-line approximation
     ScopeTypeEnum:
       enum:
       - FACILITY
@@ -3977,7 +4767,7 @@ components:
       description: |-
         * `FACILITY` - Facilities
         * `ADMIN_AREA` - Administrative areas
-    StatusEnum:
+    StatusFa2Enum:
       enum:
       - PENDING
       - RUNNING
@@ -4231,6 +5021,239 @@ components:
           minLength: 1
       required:
       - refresh
+    TransferCreateRequest:
+      type: object
+      properties:
+        recommendationId:
+          type: string
+          format: uuid
+        idempotencyKey:
+          type: string
+          format: uuid
+        routeId:
+          type: string
+          format: uuid
+      required:
+      - idempotencyKey
+      - recommendationId
+      - routeId
+    TransferEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        actorId:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        event_type:
+          type: string
+          maxLength: 40
+        from_status:
+          type: string
+          maxLength: 24
+        to_status:
+          type: string
+          maxLength: 24
+        reason:
+          type: string
+        metadata: {}
+        request_id:
+          type: string
+          maxLength: 80
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actorId
+      - created_at
+      - event_type
+      - id
+    TransferItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        recommendation_id:
+          type: string
+          format: uuid
+          readOnly: true
+        batch_id:
+          type: string
+          format: uuid
+          readOnly: true
+        batchNumber:
+          type: string
+          readOnly: true
+        commodity_id:
+          type: string
+          format: uuid
+          readOnly: true
+        commodityCode:
+          type: string
+          readOnly: true
+        requested_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        approved_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        dispatched_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        received_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        discrepancy_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        unit:
+          type: string
+          maxLength: 32
+      required:
+      - batchNumber
+      - batch_id
+      - commodityCode
+      - commodity_id
+      - id
+      - recommendation_id
+      - requested_quantity
+      - unit
+    TransferOrder:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        countryCode:
+          type: string
+          readOnly: true
+        recommendationId:
+          type: string
+          format: uuid
+          readOnly: true
+        routeId:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        originFacilityId:
+          type: string
+          format: uuid
+          readOnly: true
+        originFacilityName:
+          type: string
+          readOnly: true
+        destinationFacilityId:
+          type: string
+          format: uuid
+          readOnly: true
+        destinationFacilityName:
+          type: string
+          readOnly: true
+        createdById:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/TransferOrderStatusEnum'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferItem'
+          readOnly: true
+        assumptions_snapshot: {}
+        approved_at:
+          type: string
+          format: date-time
+          nullable: true
+        dispatched_at:
+          type: string
+          format: date-time
+          nullable: true
+        received_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - countryCode
+      - createdById
+      - created_at
+      - destinationFacilityId
+      - destinationFacilityName
+      - id
+      - items
+      - originFacilityId
+      - originFacilityName
+      - recommendationId
+      - routeId
+      - updated_at
+    TransferOrderStatusEnum:
+      enum:
+      - DRAFT
+      - PENDING_APPROVAL
+      - APPROVED
+      - REJECTED
+      - PREPARING
+      - IN_TRANSIT
+      - RECEIVED
+      - CANCELLED
+      type: string
+      description: |-
+        * `DRAFT` - Draft
+        * `PENDING_APPROVAL` - Pending approval
+        * `APPROVED` - Approved
+        * `REJECTED` - Rejected
+        * `PREPARING` - Preparing
+        * `IN_TRANSIT` - In transit
+        * `RECEIVED` - Received
+        * `CANCELLED` - Cancelled
+    TransferTimeline:
+      type: object
+      properties:
+        transferId:
+          type: string
+          format: uuid
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferEvent'
+        approvals:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApprovalRecord'
+      required:
+      - approvals
+      - events
+      - transferId
     VerificationSummaryResponse:
       type: object
       properties:

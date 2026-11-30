@@ -36,6 +36,14 @@ from apps.prioritisation.api import (PriorityMapView, PriorityRankingsView, Prio
 from apps.optimisation.api import (OptimisationRunCreateView, OptimisationRunDetailView,
                                    RecommendationCompareView, RecommendationDetailView,
                                    RecommendationListView)
+from apps.logistics.api import (ApproveTransferView, CancelTransferView, DispatchTransferView,
+                                ReceiveTransferView, RejectTransferView, RoadDisruptionCreateView,
+                                RoadDisruptionListCreateView, RoadDisruptionReviewView, RouteAssessmentCreateView,
+                                RouteAssessmentDetailView, RouteGeoJSONView, SubmitTransferView,
+                                PrepareTransferView, TransferOrderCreateView, TransferOrderDetailView,
+                                TransferOrderListView, TransferTimelineView)
+from apps.simulation.api import SimulationCreateView, SimulationDetailView, SimulationResultsView
+from apps.sustainability.api import SustainabilityMetricsView, SustainabilitySummaryView, SustainabilityTrendsView
 from .views import api_root, current_user
 
 app_name = "api"
@@ -90,4 +98,27 @@ urlpatterns = [
     path("optimisation/recommendations/<uuid:pk>/", RecommendationDetailView.as_view(), name="recommendation-detail"),
     path("optimisation/recommendations/<uuid:pk>/compare/", RecommendationCompareView.as_view(),
          name="recommendation-compare"),
+    path("logistics/route-assessments/", RouteAssessmentCreateView.as_view(), name="route-assessment-create"),
+    path("logistics/route-assessments/<uuid:pk>/", RouteAssessmentDetailView.as_view(), name="route-assessment-detail"),
+    path("logistics/routes/<uuid:pk>/geojson/", RouteGeoJSONView.as_view(), name="route-geojson"),
+    path("logistics/disruptions/", RoadDisruptionListCreateView.as_view(), name="road-disruption-list"),
+    path("logistics/disruptions/create/", RoadDisruptionCreateView.as_view(), name="road-disruption-create"),
+    path("logistics/disruptions/<uuid:pk>/review/", RoadDisruptionReviewView.as_view(), name="road-disruption-review"),
+    path("transfers/", TransferOrderListView.as_view(), name="transfer-list"),
+    path("transfers/create/", TransferOrderCreateView.as_view(), name="transfer-create"),
+    path("transfers/<uuid:pk>/", TransferOrderDetailView.as_view(), name="transfer-detail"),
+    path("transfers/<uuid:pk>/submit/", SubmitTransferView.as_view(), name="transfer-submit"),
+    path("transfers/<uuid:pk>/approve/", ApproveTransferView.as_view(), name="transfer-approve"),
+    path("transfers/<uuid:pk>/reject/", RejectTransferView.as_view(), name="transfer-reject"),
+    path("transfers/<uuid:pk>/prepare/", PrepareTransferView.as_view(), name="transfer-prepare"),
+    path("transfers/<uuid:pk>/dispatch/", DispatchTransferView.as_view(), name="transfer-dispatch"),
+    path("transfers/<uuid:pk>/receive/", ReceiveTransferView.as_view(), name="transfer-receive"),
+    path("transfers/<uuid:pk>/cancel/", CancelTransferView.as_view(), name="transfer-cancel"),
+    path("transfers/<uuid:pk>/timeline/", TransferTimelineView.as_view(), name="transfer-timeline"),
+    path("simulations/", SimulationCreateView.as_view(), name="simulation-create"),
+    path("simulations/<uuid:pk>/", SimulationDetailView.as_view(), name="simulation-detail"),
+    path("simulations/<uuid:pk>/results/", SimulationResultsView.as_view(), name="simulation-results"),
+    path("sustainability/summary/", SustainabilitySummaryView.as_view(), name="sustainability-summary"),
+    path("sustainability/metrics/", SustainabilityMetricsView.as_view(), name="sustainability-metrics"),
+    path("sustainability/trends/", SustainabilityTrendsView.as_view(), name="sustainability-trends"),
 ]

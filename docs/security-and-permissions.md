@@ -35,7 +35,11 @@ Surveillance and healthcare capacity are sensitive, country/area-scoped data. Su
 
 Forecast creation is limited to platform/country administrators, data stewards, analysts, and planners with an active matching country/area grant. Run polling and forecast-value reads are scope filtered. Expiry-risk rows inherit inventory read scope. A `POTENTIAL_REVIEW` expiry flag is not authorization to move stock; transfer approval and movement rules still apply. Forecast input summaries expose only aggregate context metadata and do not expose disease case details.
 
-Optimisation run creation is limited to platform/country administrators, data stewards, analysts and planners. Recommendation reads additionally allow scoped viewers, logistics operators and transfer approvers, but each recommendation is returned only when both its source and destination are in the reader's scope. Comparison requires an analysis-run role. Recommendations remain advisory; no approval or dispatch action is implemented by this module.
+Optimisation run creation is limited to platform/country administrators, data stewards, analysts and planners. Recommendation reads additionally allow scoped viewers, logistics operators and transfer approvers, but each recommendation is returned only when both its source and destination are in the reader's scope. Comparison requires an analysis-run role. Recommendations remain advisory; the separate logistics transfer module requires an authorized review before stock reservation or movement.
+
+Route assessment submission is limited to platform/country administrators, planners and logistics operators; both origin and destination must be in the requester's authorized facility scope. Route and disruption reads are country/area scoped. Disruption reports are always created as `REPORTED`; platform/country administrators and data stewards can confirm or reject a report once with an audit reason. Flood exposure is contextual and confirmation never implies a road closure.
+
+Transfer creation is limited to platform/country administrators, planners and logistics operators, requires an in-scope persisted recommendation, and creates only a `DRAFT`. A scoped creator submits it for review. Only a separate `transfer_approver` can approve/reject and the creator cannot decide their own order; approval revalidates current policy, stock, consumption need, shelf life, receiving space, storage and route evidence under row locks and reserves the source batch in the same database transaction. Only scoped logistics operators can prepare, dispatch or confirm receipt; receipt requires destination scope. Transitions are state-checked, transactions are atomic, inventory movements have deterministic idempotency keys, and immutable transfer events/approval records preserve the audit. No task approves, dispatches or moves stock automatically. Approximate straight-line routes cannot be used as dispatch route evidence.
 
 Every collection queryset must be filtered to effective country and area scope before filtering, aggregation, pagination, serialization, export or job submission. Object-level checks run after the scoped queryset to reduce IDOR risks. Celery tasks store the requester/grant snapshot and re-check that authorization is still valid before returning sensitive results or performing a state transition.
 
@@ -105,7 +109,7 @@ Alert on repeated authorization failures, cross-scope attempts, anomalous export
 - Test permission matrix for each endpoint and all country/area scope combinations.
 - Test IDOR and cross-country IDs on collection, detail, aggregate, map, export and job-result endpoints.
 - Test JWT expiry, rotation, reuse detection, logout/revocation, signing-key rollover, cookie and CSRF behavior.
-- Test concurrent transfer transitions, stale `If-Match`, duplicate idempotency keys and maker-checker separation.
+- Test concurrent transfer transitions, duplicate idempotency keys and maker-checker separation.
 - Test import file limits, parser failures, injection handling, geometry validation/limits and zip-bomb defenses.
 - Run dependency and container scans, SAST, secrets scanning, database least-privilege checks and a pre-launch penetration test.
 - Validate backups, restoration, audit retention and incident-response procedure.

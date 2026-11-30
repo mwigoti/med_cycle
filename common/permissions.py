@@ -124,3 +124,33 @@ class OptimisationScopePermission(_ScopedReadPermission):
         self.allowed_roles = (OPTIMISATION_RUN_ROLES if request.method in ("POST", "PUT", "PATCH", "DELETE")
                               else OPTIMISATION_READ_ROLES)
         return super().has_permission(request, view)
+
+
+LOGISTICS_READ_ROLES = CAPACITY_READ_ROLES | {RoleGrant.Role.PLANNER, RoleGrant.Role.VIEWER}
+LOGISTICS_ROUTE_ROLES = {
+    RoleGrant.Role.PLATFORM_ADMIN, RoleGrant.Role.COUNTRY_ADMIN, RoleGrant.Role.PLANNER,
+    RoleGrant.Role.LOGISTICS_OPERATOR,
+}
+DISRUPTION_WRITE_ROLES = {
+    RoleGrant.Role.PLATFORM_ADMIN, RoleGrant.Role.COUNTRY_ADMIN, RoleGrant.Role.DATA_STEWARD,
+    RoleGrant.Role.LOGISTICS_OPERATOR,
+}
+DISRUPTION_VERIFY_ROLES = {
+    RoleGrant.Role.PLATFORM_ADMIN, RoleGrant.Role.COUNTRY_ADMIN, RoleGrant.Role.DATA_STEWARD,
+}
+TRANSFER_CREATE_ROLES = {
+    RoleGrant.Role.PLATFORM_ADMIN, RoleGrant.Role.COUNTRY_ADMIN, RoleGrant.Role.PLANNER,
+    RoleGrant.Role.LOGISTICS_OPERATOR,
+}
+TRANSFER_APPROVAL_ROLES = {RoleGrant.Role.TRANSFER_APPROVER}
+TRANSFER_EXECUTION_ROLES = {RoleGrant.Role.LOGISTICS_OPERATOR}
+
+
+class LogisticsScopePermission(_ScopedReadPermission):
+    """The action view declares the minimum role; object scope is enforced in scoped querysets."""
+
+    allowed_roles = LOGISTICS_READ_ROLES
+
+    def has_permission(self, request, view):
+        self.allowed_roles = getattr(view, "required_roles", LOGISTICS_READ_ROLES)
+        return super().has_permission(request, view)
