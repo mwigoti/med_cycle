@@ -143,6 +143,12 @@ class RoleGrantListCreateView(APIView):
         return Response({"id": str(grant.pk), "role": grant.role, "countryCode": country.code if country else None,
                          "administrativeAreaId": str(area.pk) if area else None}, status=status.HTTP_201_CREATED)
 
+
+
+class RoleGrantRevokeView(APIView):
+    permission_classes = (IsAuthenticated,)
+    throttle_classes = (SensitiveRateThrottle,)
+
     def delete(self, request, pk):
         kind, grants = _manager_scope(request.user)
         reason = serializers.CharField(max_length=500).run_validation(request.data.get("reason"))

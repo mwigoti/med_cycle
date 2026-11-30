@@ -2,7 +2,8 @@ from django.urls import path
 from apps.identity.auth_views import (ThrottledTokenBlacklistView, ThrottledTokenObtainPairView,
                                       ThrottledTokenRefreshView)
 from apps.identity.api import (FacilityAssignmentCreateView, FacilityAssignmentRevokeView,
-                               RoleGrantListCreateView, UserListView)
+                               RoleGrantListCreateView, RoleGrantRevokeView, UserListView)
+from apps.analytics.api import DashboardSummaryView, GeographicLayerView
 
 from apps.inventory.api import (
     BatchDetailView,
@@ -56,13 +57,15 @@ app_name = "api"
 
 urlpatterns = [
     path("", api_root, name="api-root"),
+    path("analytics/dashboard/", DashboardSummaryView.as_view(), name="analytics-dashboard"),
+    path("analytics/geography/<slug:layer>/", GeographicLayerView.as_view(), name="analytics-geography"),
     path("auth/me/", current_user, name="current-user"),
     path("auth/token/", ThrottledTokenObtainPairView.as_view(), name="token-obtain-pair"),
     path("auth/token/refresh/", ThrottledTokenRefreshView.as_view(), name="token-refresh"),
     path("auth/token/blacklist/", ThrottledTokenBlacklistView.as_view(), name="token-blacklist"),
     path("identity/users/", UserListView.as_view(), name="identity-users"),
     path("identity/role-grants/", RoleGrantListCreateView.as_view(), name="identity-role-grants"),
-    path("identity/role-grants/<uuid:pk>/", RoleGrantListCreateView.as_view(), name="identity-role-grant-detail"),
+    path("identity/role-grants/<uuid:pk>/", RoleGrantRevokeView.as_view(), name="identity-role-grant-detail"),
     path("identity/facility-assignments/", FacilityAssignmentCreateView.as_view(), name="identity-facility-assignments"),
     path("identity/facility-assignments/<uuid:pk>/", FacilityAssignmentRevokeView.as_view(),
          name="identity-facility-assignment-detail"),

@@ -88,7 +88,6 @@ class DataLineageSerializer(serializers.ModelSerializer):
     sourceName = serializers.CharField(source="data_import.source.name", read_only=True)
     dataset = serializers.CharField(source="data_import.dataset", read_only=True)
     importId = serializers.UUIDField(source="data_import_id", read_only=True)
-    sourceRecordId = serializers.CharField(source="import_record.external_record_id", read_only=True, allow_null=True)
 
     class Meta:
         model = DataLineage

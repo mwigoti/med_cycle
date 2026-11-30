@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "django.contrib.gis",
     "apps.identity.apps.IdentityConfig",
     "apps.audit.apps.AuditConfig",
+    "apps.analytics.apps.AnalyticsConfig",
     "apps.geography.apps.GeographyConfig",
     "apps.facilities.apps.FacilitiesConfig",
     "apps.provenance.apps.ProvenanceConfig",
