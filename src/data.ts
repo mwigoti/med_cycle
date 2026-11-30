@@ -56,3 +56,15 @@ export const inventoryRows = [
   { commodity: 'Zinc tablets 20mg', category: 'Essential medicine', facility: 'Garissa County Referral', area: 'Garissa', stock: 560, days: 12, status: 'Watch', expiry: '09 Nov 2025' },
   { commodity: 'Insulin 100 IU/ml', category: 'Chronic care', facility: 'Eldoret Teaching Hospital', area: 'Uasin Gishu', stock: 184, days: 26, status: 'Healthy', expiry: '03 Mar 2026' },
 ]
+
+export const forecastCommoditySamples = [
+  { code: 'RDT', name: 'Rapid diagnostic kits', unit: 'kits', quantity: 428, dailyDemand: 15, growth: 0.18, uncertainty: 0.24 },
+  { code: 'ORS', name: 'Oral rehydration sachets', unit: 'sachets', quantity: 2190, dailyDemand: 64, growth: 0.11, uncertainty: 0.19 },
+  { code: 'GLOVES', name: 'Examination gloves', unit: 'pairs', quantity: 3240, dailyDemand: 108, growth: 0.04, uncertainty: 0.14 },
+  { code: 'DRESSING', name: 'Wound dressing packs', unit: 'packs', quantity: 390, dailyDemand: 12, growth: 0.08, uncertainty: 0.21 },
+  { code: 'AMOX', name: 'Amoxicillin 500 mg capsules', unit: 'capsules', quantity: 2860, dailyDemand: 82, growth: 0.13, uncertainty: 0.17 },
+  { code: 'ZINC', name: 'Zinc sulfate 20 mg tablets', unit: 'tablets', quantity: 980, dailyDemand: 31, growth: 0.05, uncertainty: 0.16 },
+  { code: 'PARA', name: 'Paracetamol 500 mg tablets', unit: 'tablets', quantity: 4620, dailyDemand: 148, growth: 0.03, uncertainty: 0.13 },
+  { code: 'IVF', name: 'Sodium chloride 0.9% 500 ml', unit: 'bags', quantity: 510, dailyDemand: 17, growth: 0.1, uncertainty: 0.2 },
+  { code: 'OXY', name: 'Oxytocin 10 IU injection', unit: 'vials', quantity: 216, dailyDemand: 7, growth: 0.02, uncertainty: 0.22 },
+]

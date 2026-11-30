@@ -18,15 +18,15 @@ from apps.provenance.models import DataSource, ProvenanceRecord
 
 NAMESPACE = uuid.UUID("a3697b88-99a4-4dcc-94c7-a557c61ba2ec")
 CATALOG = (
-    ("DEMO-KE-ORS", "[DEMO] Oral rehydration sachets", "sachet", Commodity.CommodityType.MEDICINE, 30, 181),
-    ("DEMO-KE-GLOVES", "[DEMO] Examination gloves", "pair", Commodity.CommodityType.SUPPLY, 60, 365),
-    ("DEMO-KE-RDT", "[DEMO] Rapid diagnostic kits", "kit", Commodity.CommodityType.DIAGNOSTIC, 18, 60),
-    ("DEMO-KE-DRESSING", "[DEMO] Wound dressing packs", "pack", Commodity.CommodityType.SUPPLY, 24, 240),
-    ("DEMO-KE-AMOX", "[DEMO] Amoxicillin 500 mg capsules", "capsule", Commodity.CommodityType.MEDICINE, 420, 270),
-    ("DEMO-KE-ZINC", "[DEMO] Zinc sulfate 20 mg tablets", "tablet", Commodity.CommodityType.MEDICINE, 780, 300),
-    ("DEMO-KE-PARA", "[DEMO] Paracetamol 500 mg tablets", "tablet", Commodity.CommodityType.MEDICINE, 1350, 240),
-    ("DEMO-KE-IVF", "[DEMO] Sodium chloride 0.9% 500 ml", "bag", Commodity.CommodityType.MEDICINE, 210, 150),
-    ("DEMO-KE-OXY", "[DEMO] Oxytocin 10 IU injection", "vial", Commodity.CommodityType.MEDICINE, 96, 120),
+    ("DEMO-KE-ORS", "Oral rehydration sachets", "sachet", Commodity.CommodityType.MEDICINE, 30, 181),
+    ("DEMO-KE-GLOVES", "Examination gloves", "pair", Commodity.CommodityType.SUPPLY, 60, 365),
+    ("DEMO-KE-RDT", "Rapid diagnostic kits", "kit", Commodity.CommodityType.DIAGNOSTIC, 18, 60),
+    ("DEMO-KE-DRESSING", "Wound dressing packs", "pack", Commodity.CommodityType.SUPPLY, 24, 240),
+    ("DEMO-KE-AMOX", "Amoxicillin 500 mg capsules", "capsule", Commodity.CommodityType.MEDICINE, 420, 270),
+    ("DEMO-KE-ZINC", "Zinc sulfate 20 mg tablets", "tablet", Commodity.CommodityType.MEDICINE, 780, 300),
+    ("DEMO-KE-PARA", "Paracetamol 500 mg tablets", "tablet", Commodity.CommodityType.MEDICINE, 1350, 240),
+    ("DEMO-KE-IVF", "Sodium chloride 0.9% 500 ml", "bag", Commodity.CommodityType.MEDICINE, 210, 150),
+    ("DEMO-KE-OXY", "Oxytocin 10 IU injection", "vial", Commodity.CommodityType.MEDICINE, 96, 120),
 )
 
 
@@ -72,8 +72,8 @@ class Command(BaseCommand):
         category, _ = CommodityCategory.objects.get_or_create(
             code=f"DEMO-{country_code}-HOSPITAL",
             defaults={
-                "name": f"{country.name} hospital demo commodities",
-                "description": "Synthetic demonstration catalog; not an official formulary.",
+                "name": f"{country.name} hospital supply catalog",
+                "description": "Illustrative inventory catalog; verify product specifications before operational use.",
             },
         )
         commodities = []
@@ -86,10 +86,19 @@ class Command(BaseCommand):
                     "category": category,
                     "unit_of_measure": unit,
                     "commodity_type": commodity_type,
-                    "storage_conditions": "Synthetic demo record; verify all real storage requirements independently.",
-                    "handling_notes": "DEMO ONLY — not for clinical or operational use.",
+                    "storage_conditions": "Confirm the product label and national guidance before storage.",
+                    "handling_notes": "Illustrative inventory record. Verify all product and handling details before use.",
                 },
             )
+            changed_fields = []
+            for field, value in (("name", name), ("sku", code),
+                                 ("storage_conditions", "Confirm the product label and national guidance before storage."),
+                                 ("handling_notes", "Illustrative inventory record. Verify all product and handling details before use.")):
+                if getattr(commodity, field) != value:
+                    setattr(commodity, field, value)
+                    changed_fields.append(field)
+            if changed_fields:
+                commodity.save(update_fields=(*changed_fields, "updated_at"))
             commodities.append((commodity, unit))
 
         facilities = list(Facility.objects.filter(

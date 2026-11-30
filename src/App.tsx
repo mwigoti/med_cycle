@@ -3,7 +3,7 @@ import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-ro
 import { Activity, AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Boxes, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Download, FileChartColumn, Filter, Globe2, Layers3, Leaf, Map, Menu, MoreHorizontal, PackageCheck, Search, Settings2, ShieldAlert, SlidersHorizontal, Sparkles, Truck, X } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import MapView from './MapView'
-import { countryConfig, facilities, inventoryRows, trendData, type CountryCode } from './data'
+import { countryConfig, facilities, forecastCommoditySamples, inventoryRows, trendData, type CountryCode } from './data'
 import { apiMode, ApiError, createDemandForecast, createRouteAssessment, dashboard, demandForecast, demandForecastRun, geographicLayer, hasAccessToken, inventory, routeAssessment, signIn, signOut, sustainability, sustainabilityTrends, surveillanceSignals, type DashboardResponse, type ForecastPoint, type ForecastRun, type GeoJSONResponse, type InventoryRecord, type RouteAssessment, type SustainabilitySummary, type SustainabilityTrend, type SurveillanceSignal } from './api'
 
 function downloadCsv(filename: string, records: object[]) {
@@ -195,7 +195,15 @@ function DemandForecastSection({ country }: { country: CountryCode }) {
   const [updatedAt, setUpdatedAt] = useState<string | null>(null)
   const mockMode = apiMode === 'mock'
   const mockFacility = facilities[country].find((facility) => facility.id === selectedFacility) ?? facilities[country][0]
-  const mockInput = inventoryRows.find((row) => row.area === mockFacility?.area)
+  const selectedMockCatalog = forecastCommoditySamples.find((item) => item.code === selectedCommodity) ?? forecastCommoditySamples[0]
+  const facilitySeed = (mockFacility?.id.split('').reduce((total, character) => total + character.charCodeAt(0), 0) ?? 0) % 37
+  const commoditySeed = forecastCommoditySamples.findIndex((item) => item.code === selectedMockCatalog.code)
+  const mockInput = {
+    quantity: selectedMockCatalog.quantity + facilitySeed * 13 + commoditySeed * 29,
+    dailyDemand: selectedMockCatalog.dailyDemand * (0.82 + ((facilitySeed + commoditySeed * 9) % 36) / 100),
+    growth: selectedMockCatalog.growth + ((facilitySeed + commoditySeed * 3) % 7) / 100,
+    uncertainty: selectedMockCatalog.uncertainty,
+  }
   const optionsForFacility = inventoryAvailable.filter((row) => row.facilityId === selectedFacility && row.commodity.id)
 
   useEffect(() => {
@@ -203,7 +211,8 @@ function DemandForecastSection({ country }: { country: CountryCode }) {
     setFacilitiesAvailable([]); setInventoryAvailable([]); setPoints([]); setRun(null); setError(null); setUpdatedAt(null); setLoading(true)
     if (mockMode) {
       setFacilitiesAvailable(facilities[country].map((facility) => ({ id: facility.id, name: facility.name, area: facility.area })))
-      setSelectedFacility(facilities[country].find((facility) => inventoryRows.some((row) => row.area === facility.area))?.id ?? facilities[country][0]?.id ?? '')
+      setSelectedFacility(facilities[country][0]?.id ?? '')
+      setSelectedCommodity(forecastCommoditySamples[0]?.code ?? '')
       setLoading(false)
       return () => { active = false }
     }
@@ -257,34 +266,35 @@ function DemandForecastSection({ country }: { country: CountryCode }) {
 
   const mockSeries = useMemo(() => {
     if (!mockMode || !mockInput) return []
-    const daily = mockInput.stock / Math.max(1, mockInput.days)
     return Array.from({ length: 7 }, (_, index) => {
       const day = Math.max(1, Math.round((horizonDays / 7) * (index + 1)))
-      const quantity = Math.round(daily * day)
+      const progress = (index + 1) / 7
+      const quantity = Math.round(mockInput.dailyDemand * day * (1 + mockInput.growth * progress))
+      const margin = mockInput.uncertainty * (0.75 + progress * 0.5)
       const targetDate = new Date(Date.now() + day * 86400000).toISOString().slice(0, 10)
-      return { targetDate, forecastQuantity: quantity, lowerBound: Math.round(quantity * 0.8), upperBound: Math.round(quantity * 1.2), unit: 'units', uncertaintyMethod: 'Illustrative range' }
+      return { targetDate, forecastQuantity: quantity, lowerBound: Math.round(quantity * (1 - margin)), upperBound: Math.round(quantity * (1 + margin)), unit: selectedMockCatalog.unit, uncertaintyMethod: 'Illustrative range' }
     })
-  }, [mockMode, mockInput, horizonDays])
+  }, [mockMode, mockInput, selectedMockCatalog.unit, horizonDays])
   const chartPoints = mockMode ? mockSeries : run?.values ?? points
   const chosenFacility = mockMode ? mockFacility?.name : facilitiesAvailable.find((facility) => facility.id === selectedFacility)?.name
-  const chosenCommodity = mockMode ? mockInput?.commodity : optionsForFacility.find((item) => item.commodity.id === selectedCommodity)?.commodity.name
+  const chosenCommodity = mockMode ? selectedMockCatalog.name : optionsForFacility.find((item) => item.commodity.id === selectedCommodity)?.commodity.name
   const observationCount = Number(run?.inputSummary.consumptionObservationCount ?? 0)
   return <>
     <PageHeader title="Demand forecasting" subtitle="Explore modelled demand with a traceable input window and uncertainty range." country={country} updatedAt={updatedAt} />
-    {mockMode && <div className="forecast-source-note">Illustrative inventory-based preview only · derived from sample quantity and stock coverage; no forecast model has been run.</div>}
+    {mockMode && <div className="forecast-source-note">Illustrative forecast preview · quantities and demand curves vary by facility, commodity and selected horizon; no backend forecast model has been run.</div>}
     {!mockMode && !hasAccessToken() && <div className="request-state permission-state">Sign in to view forecasts and facility inputs permitted for your account.</div>}
     {error && <div className={`request-state ${error.permissionDenied ? 'permission-state' : 'error-state'}`} role="alert">{error.message}</div>}
     <div className="forecast-workspace">
       <section className="panel forecast-controls"><div className="panel-heading"><div><h2>Forecast inputs</h2><p>Choose a facility, commodity and forecast horizon.</p></div><span className="layers-control">{countryConfig[country].name}</span></div>
         <div className="forecast-fields"><label>FACILITY<select value={mockMode ? mockFacility?.id ?? '' : selectedFacility} onChange={(event) => { setSelectedFacility(event.target.value); setSelectedCommodity(''); setRun(null); setError(null) }}><option value="">Select facility</option>{facilitiesAvailable.map((facility) => <option value={facility.id} key={facility.id}>{facility.name}{facility.area ? ` · ${facility.area}` : ''}</option>)}</select></label>
-          <label>COMMODITY{mockMode ? <select value={mockFacility?.stock ?? ''} onChange={() => {}}><option>{mockFacility?.stock ?? 'Select facility'}</option></select> : <select value={selectedCommodity} onChange={(event) => { setSelectedCommodity(event.target.value); setRun(null); setError(null) }}><option value="">Select commodity</option>{optionsForFacility.map((item) => <option value={item.commodity.id} key={`${item.commodity.id}-${item.id}`}>{item.commodity.name} · {item.commodity.unitOfMeasure}</option>)}</select>}</label>
+          <label>COMMODITY{mockMode ? <select value={selectedCommodity} onChange={(event) => setSelectedCommodity(event.target.value)}>{forecastCommoditySamples.map((item) => <option value={item.code} key={item.code}>{item.name}</option>)}</select> : <select value={selectedCommodity} onChange={(event) => { setSelectedCommodity(event.target.value); setRun(null); setError(null) }}><option value="">Select commodity</option>{optionsForFacility.map((item) => <option value={item.commodity.id} key={`${item.commodity.id}-${item.id}`}>{item.commodity.name} · {item.commodity.unitOfMeasure}</option>)}</select>}</label>
           <label>FORECAST HORIZON<select value={horizonDays} onChange={(event) => setHorizonDays(Number(event.target.value))}><option value={30}>30 days</option><option value={60}>60 days</option><option value={90}>90 days</option><option value={180}>180 days</option></select></label>
           {!mockMode && <button className="button button-primary" onClick={startForecast} disabled={running || loading || !selectedFacility || !selectedCommodity}>{running ? 'Starting…' : 'Run forecast'}</button>}
         </div>
         {!loading && !mockMode && selectedFacility && optionsForFacility.length === 0 && <div className="request-state">No inventory batches for this facility are available to select as a forecast input.</div>}
       </section>
-      <div className="forecast-summary-grid"><article className="panel forecast-stat"><span>Facility</span><b>{chosenFacility ?? (loading ? 'Loading…' : 'Not selected')}</b><small>Selected forecast scope</small></article><article className="panel forecast-stat"><span>Commodity</span><b>{chosenCommodity ?? 'Not selected'}</b><small>Forecast unit follows commodity data</small></article><article className="panel forecast-stat"><span>Forecast horizon</span><b>{horizonDays} days</b><small>Requested projection window</small></article><article className="panel forecast-stat"><span>Model status</span><b>{mockMode ? 'Illustrative' : run?.status ?? (points.length ? 'Saved forecast' : 'Ready')}</b><small>{run?.modelVersion || run?.method || (points[0]?.uncertaintyMethod ?? 'No model run selected')}</small></article></div>
-      <section className="panel forecast-chart-panel"><div className="panel-heading"><div><h2>{mockMode ? 'Illustrative demand outlook' : 'Forecast and uncertainty'}</h2><p>{chosenFacility && chosenCommodity ? `${chosenFacility} · ${chosenCommodity}` : 'Select inputs to view saved or generated forecast values'}</p></div>{run?.generatedAt && <span className="layers-control">Generated {new Date(run.generatedAt).toLocaleString()}</span>}</div>
+      <div className="forecast-summary-grid"><article className="panel forecast-stat"><span>Facility</span><b>{chosenFacility ?? (loading ? 'Loading…' : 'Not selected')}</b><small>Selected forecast scope</small></article><article className="panel forecast-stat"><span>Commodity</span><b>{chosenCommodity ?? 'Not selected'}</b><small>Forecast unit follows commodity data</small></article><article className="panel forecast-stat"><span>Forecast horizon</span><b>{horizonDays} days</b><small>Requested projection window</small></article>{mockMode ? <article className="panel forecast-stat"><span>Starting inventory</span><b>{mockInput.quantity.toLocaleString()} {selectedMockCatalog.unit}</b><small>Estimated average demand: {mockInput.dailyDemand.toFixed(1)} {selectedMockCatalog.unit} / day</small></article> : <article className="panel forecast-stat"><span>Model status</span><b>{run?.status ?? (points.length ? 'Saved forecast' : 'Ready')}</b><small>{run?.modelVersion || run?.method || (points[0]?.uncertaintyMethod ?? 'No model run selected')}</small></article>}</div>
+      <section className="panel forecast-chart-panel"><div className="panel-heading"><div><h2>{mockMode ? 'Illustrative demand outlook' : 'Forecast and uncertainty'}</h2><p>{chosenFacility && chosenCommodity ? `${chosenFacility} · ${chosenCommodity}` : 'Select inputs to view saved or generated forecast values'}</p></div>{mockMode ? <span className="layers-control">Illustrative demand curve</span> : run?.generatedAt && <span className="layers-control">Generated {new Date(run.generatedAt).toLocaleString()}</span>}</div>
         {run?.status === 'FAILED' && <div className="request-state error-state">{run.errorMessage || 'Forecast generation failed.'}</div>}
         {run && ['PENDING', 'RUNNING'].includes(run.status) && <div className="request-state" role="status">Forecast is running. This page will update when values are ready.</div>}
         {run?.qualityWarnings?.length ? <div className="forecast-warning-list">{run.qualityWarnings.map((warning) => <span key={warning}>{warning.replaceAll('_', ' ').toLowerCase()}</span>)}</div> : null}
