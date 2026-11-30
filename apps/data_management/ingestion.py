@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation

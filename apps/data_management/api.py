@@ -2,6 +2,7 @@ from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from kombu.exceptions import OperationalError
 from rest_framework import generics, status
@@ -53,6 +54,7 @@ def _scoped_issues(user, queryset=None):
 class DataSourceListView(APIView):
     permission_classes = (DataManagementPermission,)
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         country_ids, _ = _country_ids_for_user(request.user)
         sources = DataSource.objects.filter(is_active=True, country_id__in=country_ids).select_related("country")
@@ -144,6 +146,7 @@ class DataImportDetailView(generics.RetrieveAPIView):
 class DataImportValidationView(APIView):
     permission_classes = (DataManagementPermission,)
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request, pk):
         data_import = get_object_or_404(_scoped_imports(request.user), pk=pk)
         records = data_import.records.exclude(validation_errors=[]).order_by("record_number")
@@ -163,6 +166,7 @@ class DataImportValidationView(APIView):
 class DataQualitySummaryView(APIView):
     permission_classes = (DataManagementPermission,)
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         imports = _scoped_imports(request.user)
         country_code = request.query_params.get("countryCode")
@@ -188,6 +192,8 @@ class DataQualityIssueListView(generics.ListAPIView):
     serializer_class = DataQualityIssueSerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return DataQualityIssue.objects.none()
         queryset = _scoped_issues(self.request.user).select_related("data_import", "import_record")
         import_id = self.request.query_params.get("importId")
         if import_id:
@@ -206,6 +212,8 @@ class DatasetProvenanceView(generics.ListAPIView):
     serializer_class = DataLineageSerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return DataLineage.objects.none()
         imports = _scoped_imports(self.request.user)
         dataset = self.request.query_params.get("dataset")
         source_id = self.request.query_params.get("sourceId")

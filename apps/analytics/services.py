@@ -190,6 +190,43 @@ def _feature(geometry, properties):
             "properties": properties}
 
 
+def public_facility_features(*, country, area=None, bbox=None, page=1, limit=500):
+    """Return map-safe facility locations without inventory or personal data."""
+    facilities = Facility.objects.filter(country=country, is_active=True, location__isnull=False)
+    if area:
+        facilities = facilities.filter(administrative_area_id__in=_descendant_ids(area))
+    facilities = _bbox_queryset(facilities, "location", bbox).select_related("administrative_area")
+    features = [_feature(facility.location, {
+        "id": str(facility.pk),
+        "name": facility.name,
+        "countryCode": country.code,
+        "area": facility.administrative_area.name if facility.administrative_area_id else "",
+        "facilityType": facility.facility_type_code,
+        "dataSource": facility.external_namespace,
+    }) for facility in facilities.order_by("name", "pk")[:10000]]
+    try:
+        page = max(1, int(page))
+        limit = min(1000, max(1, int(limit)))
+    except (TypeError, ValueError):
+        page, limit = 1, 500
+    total = len(features)
+    offset = (page - 1) * limit
+    return {
+        "type": "FeatureCollection",
+        "features": features[offset:offset + limit],
+        "pagination": {"page": page, "pageSize": limit, "total": total,
+                       "pages": (total + limit - 1) // limit},
+        "metadata": {
+            "countryCode": country.code,
+            "layer": "facilities",
+            "lastUpdated": _latest_updated(facilities),
+            "provenance": "Public facility location records; operational inventory and health data are excluded.",
+            "illustrativeEstimates": False,
+            "clusterReady": True,
+        },
+    }
+
+
 def geographic_features(user, *, layer, country, area=None, bbox=None, start_date=None, end_date=None,
                         commodity=None, status_filter=None, page=1, limit=500):
     facilities = scoped_facilities(user, country=country, area=area)
@@ -223,6 +260,7 @@ def geographic_features(user, *, layer, country, area=None, bbox=None, start_dat
                 continue
             features.append(_feature(facility.location, {"id": str(facility.pk), "name": facility.name,
                 "countryCode": country.code, "area": facility.administrative_area.name if facility.administrative_area_id else "",
+                "facilityType": facility.facility_type_code, "dataSource": facility.external_namespace,
                 "status": state, "commodity": current.get("commodity", ""),
                 "daysOfStock": current.get("daysOfStock"),
                 "clusterGroup": str(facility.administrative_area_id or facility.country_id)}))

@@ -1,6 +1,7 @@
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from kombu.exceptions import OperationalError
 from rest_framework import status
@@ -83,6 +84,7 @@ class SimulationDetailView(_SimulationDetailBase):
 
 
 class SimulationResultsView(_SimulationDetailBase):
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request, pk):
         run = self.get_run(request, pk)
         return Response({"simulationId": str(run.pk), "status": run.status,

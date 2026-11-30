@@ -231,7 +231,12 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/data/provenance/:
     get:
       operationId: v1_data_provenance_list
@@ -319,7 +324,12 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/data/sources/:
     get:
       operationId: v1_data_sources_retrieve
@@ -329,7 +339,12 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/facilities/{facility_id}/inventory/:
     get:
       operationId: v1_facilities_inventory_list
@@ -748,11 +763,22 @@ paths:
       operationId: v1_identity_facility_assignments_create
       tags:
       - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FacilityAssignmentCreateRequest'
+        required: true
       security:
       - jwtAuth: []
       responses:
-        '200':
-          description: No response body
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/identity/facility-assignments/{id}/:
     delete:
       operationId: v1_identity_facility_assignments_destroy
@@ -779,16 +805,32 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
     post:
       operationId: v1_identity_role_grants_create
       tags:
       - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleGrantCreateRequest'
+        required: true
       security:
       - jwtAuth: []
       responses:
-        '200':
-          description: No response body
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/identity/role-grants/{id}/:
     delete:
       operationId: v1_identity_role_grants_destroy
@@ -808,14 +850,20 @@ paths:
           description: No response body
   /api/v1/identity/users/:
     get:
-      operationId: v1_identity_users_retrieve
+      operationId: v1_identity_users_list
       tags:
       - v1
       security:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserSummary'
+          description: ''
   /api/v1/inventory/batches/:
     get:
       operationId: v1_inventory_batches_list
@@ -1970,7 +2018,12 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/surveillance/diseases/:
     get:
       operationId: v1_surveillance_diseases_list
@@ -2394,7 +2447,12 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/sustainability/summary/:
     get:
       operationId: v1_sustainability_summary_retrieve
@@ -2404,7 +2462,12 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/sustainability/trends/:
     get:
       operationId: v1_sustainability_trends_retrieve
@@ -2414,7 +2477,12 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/transfers/:
     get:
       operationId: v1_transfers_list
@@ -3392,6 +3460,41 @@ components:
       - redistributionIsRecommendation
       - unit
       - valueCurrency
+    FacilityAssignmentCreateRequest:
+      type: object
+      properties:
+        membershipId:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/FacilityAssignmentCreateRoleEnum'
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - facilityId
+      - membershipId
+      - reason
+      - role
+    FacilityAssignmentCreateRoleEnum:
+      enum:
+      - facility_manager
+      - supply_chain_officer
+      type: string
+      description: |-
+        * `facility_manager` - facility_manager
+        * `supply_chain_officer` - supply_chain_officer
     FacilityCapacity:
       type: object
       properties:
@@ -5293,6 +5396,67 @@ components:
         * `REPORTED` - Reported
         * `CONFIRMED` - Confirmed
         * `REJECTED` - Rejected
+    RoleGrantCreateRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/RoleGrantCreateRoleEnum'
+        countryCode:
+          type: string
+          maxLength: 2
+        administrativeAreaId:
+          type: string
+          format: uuid
+          nullable: true
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - organizationId
+      - reason
+      - role
+      - userId
+    RoleGrantCreateRoleEnum:
+      enum:
+      - platform_admin
+      - national_health_admin
+      - county_state_health_officer
+      - facility_manager
+      - supply_chain_officer
+      - public_health_analyst
+      - read_only_observer
+      - country_admin
+      - data_steward
+      - analyst
+      - planner
+      - transfer_approver
+      - logistics_operator
+      - viewer
+      - auditor
+      type: string
+      description: |-
+        * `platform_admin` - Platform administrator
+        * `national_health_admin` - National health administrator
+        * `county_state_health_officer` - County/state health officer
+        * `facility_manager` - Facility manager
+        * `supply_chain_officer` - Supply chain / pharmacist officer
+        * `public_health_analyst` - Public health analyst
+        * `read_only_observer` - Read-only observer
+        * `country_admin` - Country administrator
+        * `data_steward` - Data steward
+        * `analyst` - Analyst
+        * `planner` - Planner
+        * `transfer_approver` - Transfer approver
+        * `logistics_operator` - Logistics operator
+        * `viewer` - Viewer
+        * `auditor` - Auditor
     RouteAssessment:
       type: object
       properties:
@@ -6009,6 +6173,30 @@ components:
       - approvals
       - events
       - transferId
+    UserSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        username:
+          type: string
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        is_active:
+          type: boolean
+          title: Active
+          description: Designates whether this user should be treated as active. Unselect
+            this instead of deleting accounts.
+        date_joined:
+          type: string
+          format: date-time
+      required:
+      - id
+      - username
     VerificationSummaryResponse:
       type: object
       properties:

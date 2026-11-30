@@ -3,6 +3,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -46,6 +48,7 @@ class UserListView(APIView):
     permission_classes = (IsAuthenticated,)
     throttle_classes = (SensitiveRateThrottle,)
 
+    @extend_schema(responses={200: UserSummarySerializer(many=True)})
     def get(self, request):
         kind, grants = _manager_scope(request.user)
         users = get_user_model().objects.filter(memberships__is_active=True).distinct()
@@ -81,6 +84,7 @@ class RoleGrantListCreateView(APIView):
     permission_classes = (IsAuthenticated,)
     throttle_classes = (SensitiveRateThrottle,)
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         kind, grants = _manager_scope(request.user)
         qs = RoleGrant.objects.select_related("membership__user", "country", "administrative_area")
@@ -94,6 +98,7 @@ class RoleGrantListCreateView(APIView):
                  "startsAt": g.starts_at, "endsAt": g.ends_at} for g in qs.order_by("membership__user__username")]
         return Response(rows)
 
+    @extend_schema(request=RoleGrantCreateSerializer, responses={201: OpenApiTypes.OBJECT})
     @transaction.atomic
     def post(self, request):
         kind, grants = _manager_scope(request.user)
@@ -149,6 +154,7 @@ class RoleGrantRevokeView(APIView):
     permission_classes = (IsAuthenticated,)
     throttle_classes = (SensitiveRateThrottle,)
 
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={204: None})
     def delete(self, request, pk):
         kind, grants = _manager_scope(request.user)
         reason = serializers.CharField(max_length=500).run_validation(request.data.get("reason"))
@@ -178,6 +184,7 @@ class FacilityAssignmentCreateView(APIView):
     permission_classes = (IsAuthenticated,)
     throttle_classes = (SensitiveRateThrottle,)
 
+    @extend_schema(request=FacilityAssignmentCreateSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):
         kind, grants = _manager_scope(request.user)
         data_serializer = FacilityAssignmentCreateSerializer(data=request.data)
@@ -214,6 +221,7 @@ class FacilityAssignmentRevokeView(APIView):
     permission_classes = (IsAuthenticated,)
     throttle_classes = (SensitiveRateThrottle,)
 
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={204: None})
     def delete(self, request, pk):
         kind, grants = _manager_scope(request.user)
         reason = serializers.CharField(max_length=500).run_validation(request.data.get("reason"))

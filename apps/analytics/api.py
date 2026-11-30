@@ -4,6 +4,7 @@ from uuid import UUID
 from django.db.models import Q
 from django.utils import timezone
 from django.http import Http404
+from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import BasePermission
 from rest_framework import serializers
@@ -11,17 +12,21 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
-from apps.geography.models import AdministrativeArea
+from apps.geography.models import AdministrativeArea, Country
 from apps.identity.models import RoleGrant
 from apps.identity.scopes import scope_sensitive_queryset
 from common.permissions import CAPACITY_READ_ROLES
-from .services import dashboard_summary, geographic_features, visible_country
+from .services import dashboard_summary, geographic_features, public_facility_features, visible_country
 
 
 class AnalyticsPermission(BasePermission):
     message = "An active analytical or operational read grant is required."
 
     def has_permission(self, request, view):
+        # Public facility locations are intended for the map. Operational layers
+        # (stock, shortages, routes, surveillance) continue to require a grant.
+        if request.method == "GET" and getattr(view, "kwargs", {}).get("layer") == "facilities":
+            return True
         if not request.user or not request.user.is_authenticated or not request.user.is_active:
             return False
         if request.user.is_superuser:
@@ -103,7 +108,20 @@ class GeographicLayerView(APIView):
     def get(self, request, layer):
         if layer not in self.layers:
             raise Http404("Geographic layer was not found.")
-        country, area = _country_and_area(request)
+        is_public_facilities = layer == "facilities" and not request.user.is_authenticated
+        if is_public_facilities:
+            code = request.query_params.get("countryCode")
+            if not code:
+                raise ValidationError({"countryCode": "This query parameter is required."})
+            country = Country.objects.filter(code=code.upper(), is_active=True).first()
+            if country is None:
+                raise Http404("Country was not found.")
+            area = None
+            area_id = request.query_params.get("administrativeAreaId") or request.query_params.get("adminAreaId")
+            if area_id:
+                area = get_object_or_404(AdministrativeArea, pk=area_id, country=country)
+        else:
+            country, area = _country_and_area(request)
         start = _date_param(request.query_params, "startDate")
         end = _date_param(request.query_params, "endDate")
         if start and end and end < start:
@@ -122,8 +140,13 @@ class GeographicLayerView(APIView):
                 raise ValidationError({"bbox": "Use west,south,east,north coordinates."}) from exc
             if len(values) != 4 or not (-180 <= values[0] < values[2] <= 180 and -90 <= values[1] < values[3] <= 90):
                 raise ValidationError({"bbox": "Bounding box must be valid WGS84 west,south,east,north coordinates."})
-        result = geographic_features(request.user, layer=layer, country=country, area=area, bbox=bbox,
-            start_date=start, end_date=end, commodity=commodity, status_filter=request.query_params.get("status"),
-            page=request.query_params.get("page", 1), limit=request.query_params.get("limit", 500))
+        page = request.query_params.get("page", 1)
+        limit = request.query_params.get("limit", 500)
+        if is_public_facilities:
+            result = public_facility_features(country=country, area=area, bbox=bbox, page=page, limit=limit)
+        else:
+            result = geographic_features(request.user, layer=layer, country=country, area=area, bbox=bbox,
+                start_date=start, end_date=end, commodity=commodity, status_filter=request.query_params.get("status"),
+                page=page, limit=limit)
         result["metadata"]["administrativeAreaId"] = str(area.pk) if area else None
         return Response(result)

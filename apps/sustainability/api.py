@@ -1,4 +1,6 @@
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -38,6 +40,7 @@ class SustainabilityBaseView(APIView):
 
 
 class SustainabilitySummaryView(SustainabilityBaseView):
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         country, area = self.filters(request)
         result = calculate_sustainability(request.user, country, area)
@@ -51,12 +54,14 @@ class SustainabilitySummaryView(SustainabilityBaseView):
 
 
 class SustainabilityMetricsView(SustainabilityBaseView):
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         country, area = self.filters(request)
         return Response(calculate_sustainability(request.user, country, area))
 
 
 class SustainabilityTrendsView(SustainabilityBaseView):
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         country, area = self.filters(request)
         return Response({"trends": sustainability_trends(request.user, country, area),
