@@ -4,7 +4,7 @@ from decimal import Decimal
 import json
 
 from django.contrib.gis.geos import GEOSGeometry
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Sum
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -146,9 +146,8 @@ def dashboard_summary(user, *, country, area=None, start_date=None, end_date=Non
         "facilitiesMonitored": estimated,
         "criticalShortageFacilities": len(critical_facility_ids),
         "expiryRiskBatches": expiry.count(),
-        "expiryRiskQuantity": float(sum(
-            ((row.on_hand_quantity - row.reserved_quantity) for row in expiry.only(
-                "on_hand_quantity", "reserved_quantity")), Decimal("0"))),
+        "expiryRiskQuantity": float(expiry.aggregate(quantity=Sum(
+            F("on_hand_quantity") - F("reserved_quantity")))["quantity"] or Decimal("0")),
         "eligibleRedistributionOpportunities": recs.count(),
         "completedTransfers": completed_transfers.count(),
         "priorityFacilities": priority.count(),
