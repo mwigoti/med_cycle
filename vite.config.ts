@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    watch: {
+      ignored: ['**/.venv/**'],
+    },
+  },
   build: {
     // MapLibre's browser bundle is intentionally retained as one vendor chunk.
     chunkSizeWarningLimit: 1200,

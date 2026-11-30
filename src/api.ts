@@ -20,7 +20,7 @@ export type DashboardData = {
   eligibleRedistributionOpportunities: number
   completedTransfers: number
   priorityFacilities: number
-  inventoryTrend: Array<{ period: string; quantity: number; unit: string }>
+  inventoryTrend: Array<{ period: string; quantity: number; unit: string; observations?: number }>
   diseaseTrend: Array<{ period: string; signals: number; reportedCases: number }>
   sustainability: Record<string, number | string | null>
   recentActivity: Array<{ id: string; type: string; action: string; description: string; timestamp: string; provenance: string }>
@@ -162,9 +162,12 @@ export async function dashboard(country: CountryCode): Promise<DashboardResponse
   return get(`/analytics/dashboard/?countryCode=${country}`)
 }
 
-export async function geographicLayer(country: CountryCode, layer: string): Promise<GeoJSONResponse> {
+export type GeoFilters = { bbox?: string; startDate?: string; endDate?: string; commodityId?: string; status?: string; page?: number; limit?: number }
+
+export async function geographicLayer(country: CountryCode, layer: string, filters: GeoFilters = {}): Promise<GeoJSONResponse> {
   if (apiMode === 'mock') return mockGeoJSON(country)
-  const query = new URLSearchParams({ countryCode: country, limit: '500' })
+  const query = new URLSearchParams({ countryCode: country, limit: String(filters.limit ?? 500) })
+  for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== '') query.set(key, String(value))
   return get(`/analytics/geography/${encodeURIComponent(layer)}/?${query}`)
 }
 

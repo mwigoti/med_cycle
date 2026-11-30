@@ -126,8 +126,11 @@ def dashboard_summary(user, *, country, area=None, start_date=None, end_date=Non
     trend_map = {}
     for snap in snapshots:
         key = snap.captured_at.date().isoformat()
-        row = trend_map.setdefault(key, {"period": key, "quantity": 0.0, "unit": snap.unit})
+        grouped_key = (key, snap.unit)
+        row = trend_map.setdefault(grouped_key, {"period": key, "quantity": 0.0, "unit": snap.unit,
+                                                 "observations": 0})
         row["quantity"] += float(snap.on_hand_quantity - snap.reserved_quantity)
+        row["observations"] += 1
 
     disease_qs = scope_sensitive_queryset(user, DiseaseSignal.objects.filter(country=country),
         country_field="country_id", area_field="administrative_area_id", allowed_roles=OPTIMISATION_READ_ROLES)
@@ -151,7 +154,7 @@ def dashboard_summary(user, *, country, area=None, start_date=None, end_date=Non
         "eligibleRedistributionOpportunities": recs.count(),
         "completedTransfers": completed_transfers.count(),
         "priorityFacilities": priority.count(),
-        "inventoryTrend": list(trend_map.values()),
+        "inventoryTrend": sorted(trend_map.values(), key=lambda row: (row["period"], row["unit"])),
         "diseaseTrend": [{"period": row["reporting_period__label"] or str(row["reporting_period__start_date"]),
                           "signals": row["signals"], "reportedCases": row["reported_cases"] or 0}
                          for row in disease_trends],

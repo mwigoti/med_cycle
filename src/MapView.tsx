@@ -19,6 +19,7 @@ export default function MapView({ country, compact = false, activeLayer = 'Facil
   const dataRef = useRef<GeoJSONResponse>(emptyCollection)
   const [mapReady, setMapReady] = useState(false)
   const [geo, setGeo] = useState<GeoJSONResponse>(emptyCollection)
+  const [bbox, setBbox] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<ApiError | null>(null)
   const layer = layerFor(activeLayer, compact)
@@ -27,7 +28,7 @@ export default function MapView({ country, compact = false, activeLayer = 'Facil
     let alive = true
     setLoading(true)
     setError(null)
-    geographicLayer(country, layer).then((data) => {
+    geographicLayer(country, layer, { bbox, limit: 500 }).then((data) => {
       if (!alive) return
       dataRef.current = data
       setGeo(data)
@@ -35,7 +36,7 @@ export default function MapView({ country, compact = false, activeLayer = 'Facil
       if (alive) setError(reason instanceof ApiError ? reason : new ApiError('Could not load map data.', 0))
     }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
-  }, [country, layer])
+  }, [country, layer, bbox])
 
   useEffect(() => {
     if (!host.current) return
@@ -68,6 +69,14 @@ export default function MapView({ country, compact = false, activeLayer = 'Facil
       })
       map.on('mouseenter', 'facility-points', () => { map.getCanvas().style.cursor = 'pointer' })
       map.on('mouseleave', 'facility-points', () => { map.getCanvas().style.cursor = '' })
+      const updateBounds = () => {
+        const bounds = map.getBounds()
+        const next = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]
+          .map((value) => value.toFixed(3)).join(',')
+        setBbox((current) => current === next ? current : next)
+      }
+      map.on('moveend', updateBounds)
+      updateBounds()
     })
     mapRef.current = map
     return () => { map.remove(); mapRef.current = null; setMapReady(false) }

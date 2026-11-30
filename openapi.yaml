@@ -789,50 +789,9 @@ paths:
       responses:
         '200':
           description: No response body
+  /api/v1/identity/role-grants/{id}/:
     delete:
       operationId: v1_identity_role_grants_destroy
-      tags:
-      - v1
-      security:
-      - jwtAuth: []
-      responses:
-        '204':
-          description: No response body
-  /api/v1/identity/role-grants/{id}/:
-    get:
-      operationId: v1_identity_role_grants_retrieve_2
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - v1
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          description: No response body
-    post:
-      operationId: v1_identity_role_grants_create_2
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - v1
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          description: No response body
-    delete:
-      operationId: v1_identity_role_grants_destroy_2
       parameters:
       - in: path
         name: id
